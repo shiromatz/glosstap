@@ -1,3 +1,4 @@
+export const consentVersion = 2;
 export const providers = ['openai', 'anthropic', 'gemini'] as const;
 export type Provider = typeof providers[number];
 export const names = { openai: 'OpenAI', anthropic: 'Anthropic', gemini: 'Google Gemini' };
@@ -21,17 +22,17 @@ export function detectProvider(value: string): Provider | undefined {
 }
 
 export function validSecret(provider: Provider, value: unknown): value is string {
-  if (typeof value !== 'string' || !/^[!-~]{8,512}$/.test(value) || value.startsWith('sk-admin-')) return false;
+  if (typeof value !== 'string' || !/^[!-~]{8,512}$/.test(value) || /^(?:sk-admin-|sk-ant-(?:admin|oat))/i.test(value)) return false;
   const hint = detectProvider(value);
   return !hint || provider === hint;
 }
 export const validModel = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(value) && !/^(sk-|AIza|AQ\.)/i.test(value);
 
-export type Connection = { id: string; provider: Provider; model: string; fast: boolean };
+export type Connection = { consent?: number; id: string; provider: Provider; model: string; fast: boolean };
 export type Usage = { usd: number; unknown: number };
 export type Settings = Usage & {
-  connection: Connection | null; legacy: Provider[]; language: string; unreadable: boolean; permitted: boolean;
+  connection: Connection | null; legacy: Provider[]; language: string; unreadable: boolean; permitted: boolean; connected: boolean;
 };
 export const supportsFast = (provider: Provider, model: string) =>
   provider === 'openai' && model === defaultModels.openai;

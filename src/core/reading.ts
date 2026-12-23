@@ -3,7 +3,7 @@ import { isEnglish } from '../i18n/languages.ts';
 
 export type Answer = { text: string; uncertain: boolean; phrase?: string; meaning?: string };
 export type Failure = 'noKey' | 'auth' | 'billing' | 'access' | 'rate' | 'fastUnavailable' |
-  'unknown' | 'invalid' | 'busy' | 'language' | 'position' | 'stopped' | 'storage' | 'tooLong' | 'rejected' | 'cancelled' | 'permission';
+  'unknown' | 'invalid' | 'busy' | 'language' | 'position' | 'stopped' | 'storage' | 'tooLong' | 'rejected' | 'cancelled' | 'permission' | 'restricted' | 'timeout' | 'offline' | 'incomplete';
 export type Result = { answer: Answer; language: string } | { error: Failure };
 
 const isJapanese = (tag: string) => /^ja(?:-|$)/i.test(tag);
@@ -101,6 +101,7 @@ export function parseAnswer(text: unknown, target: Target, kind: Kind): Answer |
 export function apiError(status: number, response: unknown, fast: boolean): Failure {
   const error = record(response) && record(response.error) ? response.error : {};
   const code = error.type || error.status;
+  if (typeof error.message === 'string' && /CORS requests are not allowed|unsupported country|unsupported region|user location is not supported/i.test(error.message)) return 'restricted';
   if (error.code === 'insufficient_quota' || error.code === 'billing_hard_limit_reached' ||
       code === 'billing_error' || (typeof error.message === 'string' && /credit balance is too low/i.test(error.message))) return 'billing';
   if (error.code === 'invalid_api_key' || code === 'authentication_error' ||
@@ -109,7 +110,7 @@ export function apiError(status: number, response: unknown, fast: boolean): Fail
   if (status === 402 || code === 'insufficient_quota' || code === 'billing_hard_limit_reached') return 'billing';
   if (status === 429) return 'rate';
   if (status === 404 || error.code === 'model_not_found') return 'access';
-  if (fast && (status === 400 || status === 403 || error.param === 'service_tier')) return 'fastUnavailable';
+  if (fast && (error.param === 'service_tier' || (typeof error.message === 'string' && /service.tier|fast mode/i.test(error.message)))) return 'fastUnavailable';
   if (status === 403) return 'access';
   return status >= 500 || status === 408 ? 'unknown' : 'rejected';
 }

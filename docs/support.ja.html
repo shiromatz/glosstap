@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>設定とヘルプ · GlossTap</title>
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body>
+  <nav>GlossTap <a href="support.html">English</a></nav>
+  <main>
+    <h1>設定とヘルプ</h1>
+    <p>GlossTap はご自身で API アカウントを管理できる方向けです。PC 版 Chrome 128 以降で使用できます。AI が誤ることもあるため、重要な解釈は原文と照らし合わせてください。<a href="privacy.ja.html">プライバシーポリシー</a>もご覧ください。</p>
+    <h2>キー登録前の確認</h2>
+    <p>できれば専用キーを作り、必要なモデルと API だけに権限を絞ってください。提供元で利用を制限し、料金を確認してください。予算通知だけでは利用が止まらない場合があります。ChatGPT の購読料と通常の API 料金は別です。発行元を確認して選択し、管理者キーやログイン用トークンは貼り付けないでください。</p>
+    <ul>
+    <li>OpenAI · <a href="https://platform.openai.com/api-keys">キーの発行と失効</a> · <a href="https://platform.openai.com/usage">利用状況</a> · <a href="https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety">安全な管理</a></li>
+    <li>Anthropic · <a href="https://platform.claude.com/settings/keys">キーの発行と失効</a> · <a href="https://platform.claude.com/settings/usage">利用状況</a> · <a href="https://platform.claude.com/docs/en/manage-claude/authentication">ブラウザ接続の制限</a></li>
+    <li>Google Gemini · <a href="https://aistudio.google.com/api-keys">キーの発行と失効</a> · <a href="https://aistudio.google.com/usage">利用状況</a> · <a href="https://aistudio.google.com/docs/terms">規約</a></li>
+    </ul>
+    <p>各社は API キーをブラウザに置かないよう推奨しています。GlossTap は Chrome から直接 API キーを使うため、信頼できる端末で、提供元がこの使い方を認めている場合にのみご利用ください。機密情報は扱わないでください。</p>
+    <h2>Gemini を選ぶ前に</h2>
+    <p>Gemini API を利用できるのは18歳以上の方です。仕事や事業で Google の AI モデルを使ってアプリなどを開発する人向けで、一般消費者向けのサービスではありません。</p>
+    <p>お使いの地域で Gemini API を利用できるか、<a href="https://aistudio.google.com/docs/available-regions">Google の対応地域一覧</a>で確認してください。欧州経済領域（EEA）、英国、スイスでは、Google Cloud プロジェクトに有効な請求先アカウントを設定し、そのプロジェクトの API キーを使ってください。</p>
+    <p>有効な請求先アカウントを設定していない場合は、<a href="https://aistudio.google.com/docs/terms">Gemini API 利用規約</a>の無料サービスに関する説明をご確認ください。無料サービスでは、送信した文章と AI の回答が Google の製品改善や AI の学習に使われます。Google の担当者が内容を読むこともあります。地域による例外は<a href="privacy.ja.html">プライバシーポリシー</a>に記載しています。</p>
+    <h2>記事を読む</h2>
+    <p>GlossTap をツールバーに固定し、設定にキーを貼り付けます。提供元、モデル、送信内容、料金を確認します。Gemini の場合は、利用条件を満たしていればチェックを入れます。<strong>上記に同意してキーを登録</strong>を押し、Chrome から確認を求められたら提供元への接続を許可します。登録だけでは API を呼び出しません。英文記事でツールバーのアイコンを押し、その文書で有効にします。ページやキーを変えたら、再度有効にしてください。</p>
+    <p>単語をクリックすると、その文での意味が分かります。文全体の意味を調べるには、単語の上でマウスの左ボタンを長押しします。the などの基本語でも使えます。0.6秒で問い合わせが始まり、<strong>一文翻訳中…</strong> または <strong>言い換え中…</strong> と表示されます。ボタンを離すと小窓が開きます。押している間に回答が届くと、チェックマークが付きます。</p>
+    <p>長押しは Esc で取り消せます。送信後に取り消しても料金がかかる場合があります。詳しく知りたいときは<strong>文法を解説</strong>を押してください。Tab で小窓に移り、Esc で閉じます。ダブルクリックや再試行も課金されることがあります。Fast の料金は OpenAI の初期モデルの標準料金の2倍です。モデルを変えるとオフに戻ります。</p>
+    <h2>うまく動かない場合</h2>
+    <p>設定画面と GlossTap 本体のバージョンが異なる場合は、<code>chrome://extensions</code> で GlossTap を再読み込みしてから、設定画面を開き直してください。再読み込みボタンがない場合や、同じ案内が続く場合は、Chrome を完全に終了してから起動してください。拡張機能や API キーを削除する必要はありません。</p>
+    <p>登録済みのキーについて再度同意を求められたら、説明を読んでください。Gemini の場合は年齢などの利用条件を満たしていることを確認し、チェックを入れます。その後、<strong>上記に同意する</strong> を押してください。再同意の操作で AI 提供元に API リクエストが送信されることはありません。</p>
+    <p>データの読み込みまたは保存に失敗した場合は、もう一度お試しください。処理結果を確認できなかった場合は、設定画面を開き直して、変更が反映されたか確認してください。</p>
+    <p>小窓が開かないときは、ツールバーのアイコンに ON と表示されているか確認してください。文字の選択を解除し、ウェブ記事に表示されている英文をマウスでクリックします。問い合わせに失敗した場合は、API への接続許可、残高、モデルが構造化 JSON 出力に対応しているかを確認してください。地域や組織による制限がある場合もあります。キーが正しくてもブラウザから接続できない場合があります。時間切れ後は利用状況を確認してから再試行してください。</p>
+    <p>ブックマークが1,000件を超えると、エクスポートと一括削除の案内が表示されます。2,000件まで保存できます。空きを作るには不要な項目だけを削除してもかまいません。削除は取り消せません。開発版とストア版では保存先が異なる場合があるため、切り替える前にもエクスポートしてください。書き出したファイルは暗号化されません。</p>
+    <h2>問題の報告</h2>
+    <p>通常の不具合は<a href="https://github.com/shiromatz/glosstap/issues">GitHub Issues</a> に Chrome と GlossTap のバージョン、架空の例文を添えてお知らせください。キー、ログ、非公開の文章は載せないでください。セキュリティ上の報告には<a href="https://github.com/shiromatz/glosstap/security">Security</a> の非公開報告が利用可能ならそちらを使ってください。利用できない場合は詳細を書かず個別連絡を希望する旨のみ投稿してください。キーが漏れた疑いがあれば提供元ですぐに失効させてください。</p>
+  </main>
+</body>
+</html>

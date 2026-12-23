@@ -1,16 +1,18 @@
+import { storageFailure } from './database.ts';
 import type { Usage } from '../settings/preferences.ts';
 
 export type Page = { documentId: string; token: string };
 export type Session = {
   pages: Record<number, Page>;
+  connected?: boolean;
   usage?: Usage & { id: string };
 };
 
 async function initialize() {
   const accessLevel = 'TRUSTED_CONTEXTS' as const;
   await Promise.all([chrome.storage.local.setAccessLevel({ accessLevel }),
-    chrome.storage.session.setAccessLevel({ accessLevel })]);
-  const { session } = await chrome.storage.session.get('session');
+    chrome.storage.session.setAccessLevel({ accessLevel })]).catch(storageFailure);
+  const { session } = await chrome.storage.session.get('session').catch(storageFailure);
   return (session ?? { pages: {} }) as Session;
 }
 
@@ -25,7 +27,7 @@ export function serial<T>(work: (state: Session) => Promise<T>) {
 }
 
 export function save(session: Session) {
-  return chrome.storage.session.set({ session });
+  return chrome.storage.session.set({ session }).catch(storageFailure);
 }
 
 export function usageFor(state: Session, id: string) {
