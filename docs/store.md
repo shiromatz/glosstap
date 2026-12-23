@@ -4,15 +4,19 @@
 
 **GlossTap – English Reading Assistant**
 
-Read an English article at your own pace. Click a word for a short meaning in context, including relevant idioms. Hold the left mouse button on a word. After 0.6 seconds, the sentence request starts and a hint appears. You can release the button as soon as the hint appears. The panel opens and shows a translation or a simpler English version as soon as it’s ready. Ask for a short grammar note. Choose from 40 answer languages.
+Click an English word to see its meaning in context, including common expressions. Hold the left mouse button on a word until a hint appears, then release to see the sentence translated or rephrased in plain English. Ask for a grammar explanation. Choose from 40 answer languages and bookmark answers for review.
 
-GlossTap is free. You need your own API key from OpenAI, Anthropic or Google Gemini. Your provider may charge for each request. AI can make mistakes.
+GlossTap is free. You need your own API key from OpenAI or Anthropic. Your provider may charge for each request. AI can make mistakes.
 
-If you choose Gemini, you must be at least 18. The Gemini API is for developers building with Google AI models for professional or business purposes. Use it only in [supported countries and regions](https://aistudio.google.com/docs/available-regions). In the European Economic Area (EEA), the UK and Switzerland, your Google Cloud project must be linked to an active billing account. On unpaid Gemini API services, Google uses the text you send and the responses to improve its products and train AI models. Google’s reviewers may read both. Read the [Gemini API terms](https://aistudio.google.com/docs/terms) before you choose a provider.
-
-Choose which pages to enable. On a lookup, the sentence and up to two preceding sentences go directly to the selected provider. Your provider may charge you for a double-click, a retry or a hold cancelled after the request starts, even if you see no answer. Do not use private or sensitive documents. Your encrypted key and saved results stay in the Chrome profile with their encryption keys. CSV and Markdown exports are unencrypted. GlossTap has no developer backend, analytics or ads.
+Turn it on for each article with the toolbar icon. A long press sends the request before you release the button. On a lookup, the sentence and up to two preceding sentences go directly to the selected provider. Your provider may charge you for a double-click, a retry or a hold cancelled after the request starts, even if you see no answer. Do not use private or sensitive documents. Your encrypted key and saved results stay in the Chrome profile with their encryption keys. CSV and Markdown exports are unencrypted. GlossTap has no developer backend, analytics or ads.
 
 Desktop Chrome 128+ and a mouse are required. For visible text in normal web articles. PDFs, frames, editors and incognito are excluded. Read the [privacy policy](privacy.html) and [help](support.html).
+
+[Draft descriptions for the other 37 Chrome locales](listings.md) accompany the English and Japanese listings. The interface includes Urdu, which is omitted from the 39 Chrome listing locales. Have a fluent speaker review each language before enabling it.
+
+## Public links
+
+[Website and examples](https://shiromatz.com/glosstap/) · [Privacy policy](https://shiromatz.com/glosstap/privacy.html) · [Support](https://shiromatz.com/glosstap/support.html) · [Practice article](https://shiromatz.com/glosstap/sample.html)
 
 ## Purpose and declarations
 
@@ -22,21 +26,23 @@ The single purpose is understanding written English on web pages through context
 | --- | --- |
 | activeTab | Act only on the tab where the reader invokes the toolbar action. |
 | scripting | Insert the packaged reader into its top document. |
-| storage | Use Chrome storage for the answer language, active pages, connection status and session cost estimates. The encrypted API key and bookmarks are stored separately in IndexedDB. |
-| api.openai.com, api.anthropic.com, generativelanguage.googleapis.com | Optional access only for the provider selected by the user. Authenticated HTTPS requests return data, never executable code. |
+| storage | Use Chrome storage for the answer language, IDs of pages enabled this session, connection status and session cost estimates. The encrypted API key and bookmarks are stored separately in IndexedDB. |
+| api.openai.com, api.anthropic.com | Optional access only for the provider selected by the user. Authenticated HTTPS requests return data, never executable code. |
 
-Declare authentication information and website content. Explain local click, selection, page-address and document checks. Compare the dashboard definitions for user activity, web history and possible personal communications against the actual flow. Check each provider's retention, human review and training terms before attesting to Limited Use. Do not claim zero collection or zero retention.
+Declare authentication information and website content. The key authenticates requests to the chosen provider. The selected passage, up to two preceding sentences and request settings are sent directly for reading assistance. URLs, clicks and text selection are checked locally. GlossTap does not attach browsing history, page addresses or titles. The text itself can contain personal information. Review the dashboard categories for user activity, web history and personal communications against these facts before certifying. Disclose the optional hosts and confirm no remote code, advertising, analytics, sale of data or use for credit decisions. Do not promise zero collection or retention.
 
 ## Reviewer instructions
 
-1. Pin the extension. Check Settings before entering any key. Use your own eligible test project and review billing. No shared key or reviewer bypass exists. Decline the permission prompt and confirm that the key is not saved. To try the reading features, save the key again and allow access to the chosen provider.
-2. Open [example.com](https://example.com/) or another web page with English text. Click the toolbar icon to enable this page. Click “domain” in the paragraph and wait for a short answer.
-3. Hold the left mouse button on a word. Check that a hint appears after 0.6 seconds and changes to a check mark with release instructions when the answer arrives. Release the button to see the answer and choose **Explain grammar**. Save a bookmark, export it, cancel deletion and confirm that it remains. Delete all only in the disposable test profile.
-4. Disable the page or reload it. Further ordinary clicks should perform no lookup. Change or remove the test key in Settings and revoke it separately.
+The [public examples](https://shiromatz.com/glosstap/) show prepared answers without a key. These are illustrations only. Testing the installed extension requires a provider account and may incur charges.
+
+1. Pin GlossTap in a disposable Chrome profile. Use your own OpenAI or Anthropic test key and check its permissions and billing. Paste it into Settings and select **Agree and save key**. Deny the Chrome permission and verify that the key is not saved. Try saving again and allow access.
+2. Open the [practice article](https://shiromatz.com/glosstap/sample.html) and click the toolbar icon. Click the first “bank” in the second paragraph, press Esc to dismiss the panel, then click the second “bank”. The intended meanings are a financial institution and a river’s edge. AI answers may vary. Press Esc again.
+3. Hold the left mouse button on the second “bank”. A hint appears and shows a check mark when the answer arrives. Release, choose **Explain grammar**, then **Bookmark**. In **Settings → Bookmarks**, export CSV, choose **Delete all bookmarks** and cancel the confirmation. Verify that the bookmark remains.
+4. Return to the article and click the toolbar icon again to turn GlossTap off. Ordinary clicks should do nothing. Remove the test key in Settings and revoke it with the provider.
 
 ## Release preparation
 
-- Run the [development commands](../README.md#development-and-release). Inspect the generated ZIP and load its extracted contents into a fresh Chrome for Testing profile. Use the five 1280 × 800 captures in `output/playwright/en` as candidates. They show original sample prose and simulated replies. Generate with `GLOSSTAP_SCREENSHOTS=1` and the browser tests. Recheck real provider behavior before submission.
-- Confirm BYOK and browser permissions with the providers. Verify age, professional use, supported regions and how Google handles data on unpaid services before offering Gemini. Test each eligible provider using a dedicated, restricted key and approved budget. Compare word, sentence, grammar, Fast, cost and cancellation behavior with provider records.
+- Run the [development commands](../README.md#development-and-release). Inspect the generated ZIP and load its extracted contents into a fresh Chrome for Testing profile. Use the five 1280 × 800 screenshots in `output/playwright/en` or `output/playwright/ja` as candidates. The screenshots show original sample prose and simulated replies. Generate them with `GLOSSTAP_SCREENSHOTS=1` and the browser tests. The separate `promo.png` is the 440 × 280 promotional tile. Recheck real provider behavior before submission.
+- Confirm BYOK and browser permissions with the providers. Test both OpenAI and Anthropic using a dedicated, restricted key and approved budget. Compare word, sentence, grammar, OpenAI Fast, cost and cancellation behavior with provider records.
 - Check current Chrome and the minimum supported version, Windows and macOS, zoom, keyboard use, right-to-left languages, sleep and restart, permission denial and updates. Review language quality with fluent readers.
-- Publish the bilingual privacy and support pages at accessible URLs before submission. Verify support contact, developer registration, two-step verification and trader declaration. Check the market selection, content rating and dashboard disclosures. Submit only with explicit authorization.
+- Developer registration is complete. Verify the published URLs without signing in, the contact channel, two-step verification, trader declaration, regions, content rating and the privacy answers in the dashboard. Submit only with explicit authorization.

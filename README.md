@@ -4,12 +4,9 @@
 
 Read English articles in desktop Chrome. Click a word for its meaning in context, then open a translation and a short grammar explanation without leaving the article.
 
-GlossTap is free. **Bring your own OpenAI, Anthropic or Google Gemini API key.** The selected provider may charge for API use. This preview is designed for people who manage their own API accounts. AI can make mistakes. Read the [privacy policy](docs/privacy.html) and [Help](docs/support.html) before you save a key. GlossTap has no developer backend, analytics or ads.
+GlossTap is free. **Bring your own OpenAI or Anthropic API key.** The selected provider may charge for API use. This preview is designed for people who manage their own API accounts. AI can make mistakes. Read the [privacy policy](docs/privacy.html) and [Help](docs/support.html) before you save a key. GlossTap has no developer backend, analytics or ads.
 
-**If you choose Gemini**, you must be 18 or older. The Gemini API is for developers building with Google AI models for professional or business purposes. It is not for consumer use.
-
-- Check [Google’s list of supported countries and regions](https://aistudio.google.com/docs/available-regions). In the European Economic Area (EEA), the UK and Switzerland, use an API key from a Google Cloud project linked to an active billing account.
-- On unpaid Gemini API services, Google uses the text you send and its responses to improve its products and train AI models. Google’s reviewers may read both. Read the [Gemini API terms](https://aistudio.google.com/docs/terms) before confirming that you meet the requirements.
+[Website and examples](https://shiromatz.com/glosstap/) · [Privacy policy](https://shiromatz.com/glosstap/privacy.html) · [Support](https://shiromatz.com/glosstap/support.html) · [Practice article](https://shiromatz.com/glosstap/sample.html)
 
 ## Load the extension
 
@@ -23,8 +20,8 @@ Use Node.js 24 and npm to build from source. If you already have the built folde
    ```
 
 2. Open `chrome://extensions` in desktop Chrome 128 or later. Turn on **Developer mode**, choose **Load unpacked**, and select `dist/chrome`. Keep this folder in place.
-3. Pin GlossTap to the toolbar. Click its icon to open Settings. Read the notices and paste your API key. Check the provider and model. For Gemini, read the conditions and check the box if you meet them. Choose **Agree and save key**. Allow Chrome to connect to the selected API when prompted. Saving a key does not call the API. The first successful answer confirms connectivity for the current session. If you saved a key before this update, you’ll need to accept the revised notice once.
-4. Return to an English article and click the icon again. The **ON** badge indicates that reading assistance is active for this document.
+3. Settings opens after installation. Pin GlossTap to the toolbar. Read the notices and paste your API key. Check the provider and model. Choose **Agree and save key**. Allow Chrome to connect to the selected API when prompted. Saving a key does not call the API. The first successful answer confirms connectivity for the current session. If you saved a key before this update, you’ll need to accept the revised notice once.
+4. Return to an English article and click the icon. The **ON** badge indicates that reading assistance is active for this document.
 
 After rebuilding, reload GlossTap on `chrome://extensions`, reopen Settings and refresh any pages where you use GlossTap. If Settings still reports a version mismatch, quit Chrome completely and restart it. If asked for consent again for a saved key, review the notices and choose **I agree to the above**. See [Help](docs/support.html) if GlossTap couldn’t read or save local data.
 
@@ -52,9 +49,9 @@ If you click a different word before the panel opens, GlossTap switches to that 
 
 Double-click a word to select it as usual. If you press the mouse button again on the same word within 500 ms, the panel stays hidden or closes. Your provider may charge for the first click.
 
-If you hold the left mouse button on a word for 0.6 seconds, GlossTap starts a single sentence request and shows **Translating sentence…** next to the pointer. You can release the button right away. The panel opens with the answer or a spinner while you wait. If the request fails, the panel shows an error. If the answer arrives while you’re still holding the button, the hint changes to **✓ Release to see translation**. For answers in English, the hints are **Rephrasing…** and **✓ Release to see result**. This also works on common words such as *the* and *is*, which a short click skips.
+If you hold the left mouse button on a word, GlossTap starts a single sentence request and shows **Translating sentence…** next to the pointer. You can release the button right away. The panel opens with the answer or a spinner while you wait. If the request fails while you are holding, the hint shows a warning. Release to read the error. If the answer arrives while you’re still holding the button, the hint changes to **✓ Release to see translation**. For answers in English, the hints are **Rephrasing…** and **✓ Release to see result**. This also works on common words such as *the* and *is*, which a short click skips.
 
-To cancel while holding, press Esc or move the pointer more than three pixels. Dragging, selecting text or pressing Shift also cancels the gesture. If you cancel before 0.6 seconds, no sentence request is sent. Once the request starts, your provider may charge you even if you cancel before releasing the button.
+To cancel while holding, press Esc or move the pointer more than three pixels. Dragging, selecting text or pressing Shift also cancels the gesture. If you cancel before the hint appears, no sentence request is sent. Once the request starts, your provider may charge you even if you cancel before releasing the button.
 
 After a double-click, GlossTap keeps just that word’s lookup in memory until your next word lookup. Click the same occurrence again to use its answer or wait for the request already in progress. The sentence, preceding context, answer language, provider key and model must still match. The result is reused once. Errors are never saved. A different word lookup, leaving the page or turning GlossTap off clears the saved lookup.
 
@@ -66,11 +63,11 @@ Open **Settings** from the panel or the extension's options. Settings, instructi
 
 **Answer language** follows Chrome by default. Changing this setting affects the answers you receive and leaves the interface language unchanged. For example, with Chrome in Spanish you can read the instructions in Spanish and get explanations in Japanese.
 
-GlossTap stores **one API key** in this Chrome profile. When you paste a key, GlossTap recognizes common prefixes locally and fills in the provider and its lightweight default model. Check both fields before saving. This step does not verify whether the key works. If the format is unfamiliar, choose **API provider** manually. A clear mismatch between the key and provider blocks saving.
+GlossTap saves **one API key** in this Chrome profile. It recognizes common OpenAI and Anthropic key formats locally and suggests a lightweight model. Check the provider and model before saving. Unrecognized key formats, administrator keys, login tokens and provider mismatches are blocked. Saving does not verify the key with the provider.
 
 To switch providers or replace a key, choose **Change** and paste the new key. You can edit the suggested model before saving. The current key and model stay active until saving succeeds. **Cancel** or a denied permission leaves them unchanged. Changing the model or saving a new key turns Fast off. Replacing or deleting a key turns off all active pages. GlossTap requests access to the chosen provider when needed and releases unused API permissions. Choose **Allow API access** to restore a revoked permission.
 
-If an earlier version stored one key, GlossTap keeps it and its model. If it stored multiple keys, select one in Settings and confirm **Keep only this key** before your next lookup. The other keys are removed from this profile. This does not revoke them with their providers or delete bookmarks.
+When the data-use notice changes, review it and choose **I agree to the above** to continue using your saved key. Revoking API access stops active pages. If you suspect a key was exposed, revoke it with the provider.
 
 Each provider has a lightweight default model.
 
@@ -78,7 +75,6 @@ Each provider has a lightweight default model.
 | --- | --- | --- |
 | OpenAI | [`gpt-6-luna`](https://developers.openai.com/api/docs/models/gpt-6-luna) | [Responses](https://developers.openai.com/api/docs/guides/migrate-to-responses) |
 | Anthropic | [`claude-haiku-5-5`](https://platform.claude.com/docs/en/models/overview) | [Messages](https://platform.claude.com/docs/en/api/messages/create) |
-| Google Gemini | [`gemini-3.5-flash-lite`](https://aistudio.google.com/docs/models/gemini-3.5-flash-lite) | [Interactions](https://aistudio.google.com/api-reference/interactions-api) |
 
 Enter a compatible text model's ID in **Model ID** and choose **Apply**. Use the bare ID without a URL or `models/` prefix. The model must support structured JSON output on that interface. Choose **Restore default** to undo the change. Changing settings sends no API request. [Fast](https://developers.openai.com/api/docs/guides/fast-mode) is optional for the OpenAI default model and costs twice its standard API price.
 
@@ -90,16 +86,18 @@ Select **Bookmark** in a result panel to save the original sentence, answer lang
 
 Open **Settings → Bookmarks** to expand an entry, delete it or export the entire collection as UTF-8 **CSV** or **Markdown**. Saving, reading and exporting bookmarks use no API calls. Bookmarks remain in this Chrome profile across restarts and key changes. Bookmark contents are encrypted locally with a separate key. The extension upgrades earlier plaintext entries in place. The encryption keys for your API key and bookmarks stay in the same Chrome profile as the encrypted data. Exported files are unencrypted.
 
+If a bookmark cannot be read, GlossTap shows how many are affected and asks before exporting only readable entries. Deleting all includes unreadable entries. If the list changed in another tab, review it again before clearing.
+
 After 1,000 entries GlossTap suggests exporting and deleting all bookmarks. Entry 2,000 is saved. Further saves are declined until there is room. Existing entries are never automatically removed. **Delete all bookmarks** requires confirmation. If the list changes during confirmation, review it again. Export first if needed. Removal cannot be undone. If you switch from an unpacked extension to the store version, they may use separate storage. Export the bookmarks you want to keep before switching.
 
 ## Supported pages
 
-Use normal HTTP or HTTPS articles with visible English paragraphs, headings or list items. An English passage may be recognized in a page with a different interface language. An explicit non-English block is skipped. Reloading, a URL change (including a fragment) or a detected article change requires reactivation. Incognito is disabled. Sites that replace text dynamically can make article boundaries ambiguous. Use the icon to turn off GlossTap before navigating sensitive content. PDFs, embedded frames, images, video captions, e-books, controls, editable text and code blocks are outside the supported scope.
+Use normal HTTP or HTTPS articles with visible English paragraphs, headings or list items. An English passage may be recognized in a page with a different declared language. An explicit non-English block is skipped. Reloading, a URL change (including a fragment) or a detected article change requires reactivation. Incognito is disabled. Sites that replace text dynamically can make article boundaries ambiguous. Use the icon to turn off GlossTap before navigating sensitive content. PDFs, embedded frames, images, video captions, e-books, controls, editable text and code blocks are outside the supported scope.
 
 ## Privacy and key safety
 
 - Activation sends no article text. A lookup sends the target sentence and up to two preceding sentences directly to the selected API. Context is limited to 4,096 UTF-8 bytes and the total to 16,384 bytes. An oversized target sentence is skipped. GlossTap does not add the page address, title or browsing history. There is no developer server or analytics.
-- Avoid private messages and confidential documents. Data handling depends on the provider and plan. GlossTap sets `store: false` for OpenAI and Gemini. Providers may still keep logs.
+- Avoid private messages and confidential documents. Data handling depends on the provider and plan. GlossTap sets `store: false` for OpenAI. Providers may still keep logs.
 - The extension stores the encrypted API key with its non-exportable encryption key in this Chrome profile. The key and bookmarks do not sync. [OpenAI advises against keeping API keys in browsers](https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety). Local encryption cannot prevent a compromised device or malicious extension update from using a key.
 - Use **Change** or **Delete** in Settings to replace or remove the saved key. Local deletion does not revoke the key with the provider. Revoke it there if you suspect exposure. Use a dedicated, narrowly scoped key. Avoid administrator credentials.
 

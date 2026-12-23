@@ -2,10 +2,10 @@ import { record, validTarget, type Kind } from '../core/text.ts';
 import { availableLanguages, isEnglish, languageTag, uiLocale } from '../i18n/languages.ts';
 import { messages } from '../i18n/messages.ts';
 import type { Result } from '../core/reading.ts';
-import { bookmarkFrom, type SaveResult } from '../core/bookmarks.ts';
-import { addBookmark, readLibrary, clearBookmarks, deleteBookmark, prepareBookmarks } from './bookmarks.ts';
-import { consentVersion, providers, isProvider, origins, validModel, validSecret } from '../settings/preferences.ts';
-import { account, deleteKey, migrate, readKey, replaceKey, updateConnection } from './vault.ts';
+import { batchSize, bookmarkFrom, type SaveResult } from '../core/bookmarks.ts';
+import { addBookmark, bookmarkIds, readLibrary, clearBookmarks, deleteBookmark, prepareBookmarks } from './bookmarks.ts';
+import { consentVersion, providers, isProvider, origins, supportsFast, validModel, validSecret, type Connection } from '../settings/preferences.ts';
+import { account, deleteKey, readKey, replaceKey, updateConnection } from './vault.ts';
 import { usageFor, serial, save, type Page, type Session } from './session.ts';
 import { StorageError, storageFailure } from './database.ts';
 import { request, type Outcome } from './api.ts';
@@ -108,7 +108,7 @@ async function toggle(state: Session, tab: chrome.tabs.Tab) {
     });
     const documentId = injection?.documentId;
     if (!documentId || (await chrome.tabs.get(id)).url !== tab.url) return badge(id, '!');
-    const page = { documentId, token: crypto.randomUUID() };
+    const page = { documentId, connectionId: connection.id, token: crypto.randomUUID() };
     state.pages[id] = page;
     await save(state);
     if (!await notify(id, page, 'start', { locale, labels: t, english: isEnglish(effective(await answerLanguage()) ?? '') })) {
@@ -123,7 +123,11 @@ async function toggle(state: Session, tab: chrome.tabs.Tab) {
 }
 
 async function settings(state: Session, msg: Record<string, unknown>) {
-  if (msg.type === 'bookmarks') return readLibrary();
+  if (msg.type === 'bookmarks') return bookmarkIds();
+  if (msg.type === 'readBatch') {
+    if (!Array.isArray(msg.ids) || msg.ids.length > batchSize || !msg.ids.every(id => typeof id === 'string' && id.length === 36)) return false;
+    return readLibrary(msg.ids);
+  }
   if (msg.type === 'clearBookmarks') {
     if (!Array.isArray(msg.ids) || !msg.ids.length || !msg.ids.every(id => typeof id === 'string' && id.length === 36)) return false;
     return await clearBookmarks(msg.ids) || 'staleLibrary';
@@ -133,15 +137,16 @@ async function settings(state: Session, msg: Record<string, unknown>) {
     await deleteBookmark(msg.id);
     return true;
   }
-  const { connection, legacy } = await account();
+  const { connection, unsupported } = await account();
   // Stale settings tabs cannot overwrite or remove a different key.
-  if (['key', 'model', 'fast', 'accept'].includes(String(msg.type)) && (legacy.length || msg.id !== (connection?.id ?? null))) {
+  if (['key', 'model', 'fast', 'accept'].includes(String(msg.type)) && msg.id !== (connection?.id ?? null)) {
     return 'changed';
   }
   switch (msg.type) {
     case 'status': {
-      const { usd, unknown } = connection ? usageFor(state, connection.id) : { usd: 0, unknown: 0 };
-      return { connection, legacy, language: await answerLanguage(), usd, unknown, unreadable, connected: !!state.connected,
+      const usage = state.usage?.id === connection?.id ? state.usage : undefined;
+      return { connection, unsupported, language: await answerLanguage(), usd: usage?.usd ?? 0,
+        unknown: usage?.unknown ?? 0, unreadable, connected: !!usage && !!state.connected,
         permitted: !!connection && await chrome.permissions.contains(origins(connection.provider)) };
     }
     case 'accept':
@@ -150,25 +155,21 @@ async function settings(state: Session, msg: Record<string, unknown>) {
       await updateConnection({ ...connection, consent: consentVersion });
       return true;
     case 'model':
-      if (!connection || !validModel(msg.model)) return false;
+      if (connection?.consent !== consentVersion || !validModel(msg.model)) return false;
       if (connection.model !== msg.model) {
-        await updateConnection({ ...connection, model: msg.model, fast: false });
         delete state.connected;
         await resetPanels(state);
+        await updateConnection({ ...connection, model: msg.model, fast: false });
       }
       return true;
     case 'fast':
-      if (!connection || connection.provider !== 'openai' || typeof msg.fast !== 'boolean') return false;
+      if (connection?.consent !== consentVersion || !supportsFast(connection.provider, connection.model) || typeof msg.fast !== 'boolean') return false;
       await updateConnection({ ...connection, fast: msg.fast });
       return true;
-    case 'keep':
     case 'key': {
       const { provider, model, secret } = msg;
       let next = null;
-      if (msg.type === 'keep') {
-        if (!isProvider(provider) || !legacy.includes(provider)) return 'changed';
-        next = await migrate(provider, legacy);
-      } else if (secret === null) {
+      if (secret === null) {
         if (!connection) return false;
         await deleteKey();
       } else {
@@ -197,7 +198,7 @@ async function settings(state: Session, msg: Record<string, unknown>) {
 
 function finish(outcome: Outcome, tab: number, page: Page, id: string) {
   return serial(async state => {
-    if (state.usage?.id !== id) return stopped;
+    if (state.usage?.id !== id || (await account()).connection?.id !== id) return stopped;
     const current = state.pages[tab]?.token === page.token;
     if (current && 'answer' in outcome.result) state.connected = true;
     if (outcome.usd !== null) {
@@ -211,12 +212,10 @@ function finish(outcome: Outcome, tab: number, page: Page, id: string) {
 }
 
 type Reply = Result | { network: Promise<Result> } | SaveResult;
-async function lookup(state: Session, tab: number, page: Page, msg: Record<string, unknown>, deadline: number): Promise<Reply> {
+async function lookup(state: Session, tab: number, page: Page, msg: Record<string, unknown>, deadline: number, connection: Connection): Promise<Reply> {
   const { target, requestId } = msg;
   const kind = msg.kind as Kind;
   if (Object.keys(msg).length !== 5 || typeof requestId !== 'number' || !Number.isSafeInteger(requestId) || !validTarget(target, kind)) return { error: 'position' };
-  const { connection } = await account();
-  if (connection?.consent !== consentVersion) return { error: 'noKey' };
   const language = effective(await answerLanguage());
   if (!language) return { error: 'language' };
   const { id, provider } = connection;
@@ -224,8 +223,12 @@ async function lookup(state: Session, tab: number, page: Page, msg: Record<strin
   // can supersede a dismissed word, but never take over a different page's request.
   if ((pending && (pending.kind !== 'word' || pending.token !== page.token)) || deadline - Date.now() < 1000) return { error: 'busy' };
   if (!await chrome.permissions.contains(origins(provider))) return { error: 'permission' };
-  const secret = await readKey(connection).catch(() => { unreadable = true; return null; });
-  if (!secret) return { error: 'noKey' };
+  const secret = await readKey(connection).catch(error => {
+    if (error instanceof StorageError) throw error;
+    return null;
+  });
+  unreadable = !secret;
+  if (!secret) return { error: 'storage' };
   if (!validSecret(provider, secret)) return { error: 'auth' };
   // Reserve the unknown charge before dispatch so worker termination is visible.
   const usage = usageFor(state, id);
@@ -258,9 +261,11 @@ function dispatch(message: unknown, sender: chrome.runtime.MessageSender) {
     const { request } = message;
     if (!record(request)) return { error: 'settingsFailed' };
     return serial(async state => {
-      const result = await settings(state, request);
-      if (['key', 'keep', 'accept'].includes(String(request.type))) await removeUnusedGrants();
-      return { result };
+      try {
+        return { result: await settings(state, request) };
+      } finally {
+        if (request.type === 'key') await removeUnusedGrants().catch(() => {});
+      }
     }).catch(error => ({ error: error instanceof StorageError ? 'storage' : 'settingsFailed' }));
   }
   const tab = sender.tab?.id;
@@ -273,8 +278,8 @@ function dispatch(message: unknown, sender: chrome.runtime.MessageSender) {
       await disable(state, tab);
       return stopped;
     }
-    if (message.type === 'cancelHold') {
-      if (pending?.kind === 'sentence' && pending.requestId === message.requestId) cancelPending(page.token);
+    if (message.type === 'cancelDetail') {
+      if (pending && pending.kind !== 'word' && pending.requestId === message.requestId) cancelPending(page.token);
       return true;
     }
     if (message.type === 'options') {
@@ -283,13 +288,18 @@ function dispatch(message: unknown, sender: chrome.runtime.MessageSender) {
       return stopped;
     }
     if (sender.documentLifecycle !== 'active') return stopped;
+    const { connection } = await account();
+    if (!connection || connection.id !== page.connectionId || connection.consent !== consentVersion) {
+      await disable(state, tab);
+      return stopped;
+    }
     if (message.type === 'bookmark') {
       const item = bookmarkFrom(message.target, message.snapshot, effective(await answerLanguage()));
       if (!item) return false;
       return addBookmark(item);
     }
     if (message.type !== 'lookup') return stopped;
-    return lookup(state, tab, page, message, deadline);
+    return lookup(state, tab, page, message, deadline, connection);
   }).then(reply => typeof reply !== 'boolean' && 'network' in reply ? reply.network : reply);
 }
 
@@ -297,9 +307,20 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   Promise.resolve(dispatch(msg, sender)).then(reply, () => reply({ error: 'storage' }));
   return true;
 });
-chrome.runtime.onInstalled.addListener(() => {
-  // Settings reports storage errors on the next use and still allows confirmed deletion.
-  void serial(async () => { await removeUnusedGrants(); await prepareBookmarks(); }).catch(() => {});
+function reconcileGrants() {
+  void serial(removeUnusedGrants).catch(() => {});
+}
+chrome.runtime.onInstalled.addListener(({ reason }) => {
+  reconcileGrants();
+  void serial(prepareBookmarks).catch(() => {});
+  if (reason === 'install') void chrome.runtime.openOptionsPage();
+});
+chrome.runtime.onStartup.addListener(reconcileGrants);
+chrome.permissions.onRemoved.addListener(() => {
+  void serial(async state => {
+    const { connection } = await account();
+    if (!connection || !await chrome.permissions.contains(origins(connection.provider))) await resetPanels(state, true);
+  }).catch(() => {});
 });
 chrome.action.onClicked.addListener(tab => {
   void serial(state => toggle(state, tab)).catch(() => chrome.runtime.openOptionsPage());

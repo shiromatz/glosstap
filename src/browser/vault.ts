@@ -1,5 +1,5 @@
-import { consentVersion, defaultModels, isProvider, validModel, type Connection, type Provider } from '../settings/preferences.ts';
-import { access, StorageError, storageFailure } from './database.ts';
+import { consentVersion, isProvider, validModel, type Connection, type Provider } from '../settings/preferences.ts';
+import { access, StorageError } from './database.ts';
 
 type StoredKey = { key: CryptoKey; iv: Uint8Array<ArrayBuffer>; encrypted: ArrayBuffer };
 type Entry = StoredKey & Connection;
@@ -14,44 +14,14 @@ function metadata({ id, provider, model, fast, consent }: Entry): Connection {
   return { id, provider, model, fast, consent };
 }
 
-// One worker serializes all changes. Queue every write before leaving the transaction.
-async function put(entry: Entry, legacy: Provider[] = []) {
-  await access('credentials', 'readwrite', store => {
-    const write = store.put(entry, slot);
-    for (const provider of legacy) store.delete(provider);
-    return write;
-  });
+function put(entry: Entry) {
+  return access('credentials', 'readwrite', store => store.put(entry, slot));
 }
 
-export async function migrate(provider: Provider, legacy: Provider[]) {
-  const old: StoredKey | undefined = await access('credentials', 'readonly', store => store.get(provider));
-  if (!old || !legacy.includes(provider)) throw new StorageError('Missing legacy key');
-  const prefs = await chrome.storage.local.get(['models', 'fast']).catch(storageFailure);
-  const model = (prefs.models as Partial<Record<Provider, unknown>> | undefined)?.[provider];
-  const entry: Entry = {
-    ...old, id: crypto.randomUUID(), provider, model: validModel(model) ? model : defaultModels[provider],
-    fast: provider === 'openai' && prefs.fast === true,
-  };
-  await put(entry, legacy);
-  // The singleton is authoritative even if Chrome exits before the old preferences are removed.
-  await chrome.storage.local.remove(['provider', 'models', 'fast']).catch(() => {});
-  return metadata(entry);
-}
-
-export async function account(): Promise<{ connection: Connection | null; legacy: Provider[] }> {
+export async function account() {
   const entry = await active();
-  if (entry) return { connection: metadata(entry), legacy: [] };
-  const keys = await access('credentials', 'readonly', store => store.getAllKeys());
-  const legacy = keys.filter(isProvider);
-  if (legacy.length === 1) return { connection: await migrate(legacy[0], legacy), legacy: [] };
-  if (legacy.length > 1) {
-    const { provider } = await chrome.storage.local.get('provider').catch(storageFailure);
-    if (isProvider(provider) && legacy.includes(provider)) {
-      legacy.splice(legacy.indexOf(provider), 1);
-      legacy.unshift(provider);
-    }
-  }
-  return { connection: null, legacy };
+  const unsupported = !!entry && !isProvider(entry.provider);
+  return { connection: entry && !unsupported ? metadata(entry) : null, unsupported };
 }
 
 export async function replaceKey(provider: Provider, model: string, secret: string) {

@@ -23,15 +23,6 @@ export function payload(provider: Provider, model: string, secret: string, promp
             ...(model === defaultModels.anthropic ? { effort: 'low' } : {}) },
         },
       };
-    case 'gemini':
-      return {
-        headers: { 'x-goog-api-key': secret, 'Api-Revision': '2026-05-20' },
-        body: {
-          model, input, system_instruction: instructions, store: false,
-          generation_config: { max_output_tokens: maxTokens },
-          response_format: { type: 'text', mime_type: 'application/json', schema },
-        },
-      };
   }
 }
 
@@ -46,11 +37,6 @@ export function responseText(provider: Provider, response: unknown) {
   switch (provider) {
     case 'openai': return openai.responseText(response);
     case 'anthropic': return response.stop_reason === 'end_turn' ? singleText(response.content) : null;
-    case 'gemini': {
-      if (response.status !== 'completed' || !Array.isArray(response.steps)) return null;
-      const outputs = response.steps.filter(item => record(item) && item.type === 'model_output');
-      return outputs.length === 1 ? singleText(outputs[0].content) : null;
-    }
   }
 }
 
@@ -64,19 +50,12 @@ export function estimate(provider: Provider, model: string, response: unknown): 
         /^\d{4}-?\d{2}-?\d{2}$/.test(response.model.slice(model.length + 1)))) return null;
   const usage = response.usage;
   if (provider === 'openai') return openai.estimate(response);
-  if (provider === 'anthropic') {
-    // https://platform.claude.com/docs/en/about-claude/pricing
-    const { input_tokens: input, output_tokens: output, cache_read_input_tokens: read = 0,
-      cache_creation_input_tokens: writes = 0, cache_creation: detail } = usage;
-    if (!count(input) || !count(output) || !count(read) || !count(writes) || input + read + writes > 100000 ||
-        (usage.speed && usage.speed !== 'standard') || (usage.service_tier && usage.service_tier !== 'standard')) return null;
-    const hour = record(detail) ? detail.ephemeral_1h_input_tokens : 0;
-    if (!count(hour) || hour > writes || (writes && !record(detail))) return null;
-    return (input * 0.10 + output * 0.50 + read * 0.01 + (writes - hour) * 0.125 + hour * 0.20) / 1e6;
-  }
-  // https://aistudio.google.com/docs/models/gemini-3.5-flash-lite#pricing
-  const { total_input_tokens: input, total_output_tokens: output,
-    total_cached_tokens: cached = 0, total_thought_tokens: thoughts = 0 } = usage;
-  if (!count(input) || !count(output) || !count(cached) || !count(thoughts) || cached > input) return null;
-  return ((input - cached) * 0.30 + cached * 0.03 + (output + thoughts) * 2.50) / 1e6;
+  // https://platform.claude.com/docs/en/about-claude/pricing
+  const { input_tokens: input, output_tokens: output, cache_read_input_tokens: read = 0,
+    cache_creation_input_tokens: writes = 0, cache_creation: detail } = usage;
+  if (!count(input) || !count(output) || !count(read) || !count(writes) || input + read + writes > 100000 ||
+      (usage.speed && usage.speed !== 'standard') || (usage.service_tier && usage.service_tier !== 'standard')) return null;
+  const hour = record(detail) ? detail.ephemeral_1h_input_tokens : 0;
+  if (!count(hour) || hour > writes || (writes && !record(detail))) return null;
+  return (input * 0.10 + output * 0.50 + read * 0.01 + (writes - hour) * 0.125 + hour * 0.20) / 1e6;
 }

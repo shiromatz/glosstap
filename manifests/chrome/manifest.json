@@ -5,13 +5,14 @@
   "minimum_chrome_version": "128",
   "description": "__MSG_description__",
   "default_locale": "en",
+  "homepage_url": "https://shiromatz.com/glosstap/",
   "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "store128.png" },
   "action": { "default_title": "__MSG_enable__" },
   "options_ui": { "page": "options.html", "open_in_tab": true },
   "background": { "service_worker": "worker.js" },
   "permissions": ["activeTab", "scripting", "storage"],
-  "optional_host_permissions": ["https://api.openai.com/*", "https://api.anthropic.com/*", "https://generativelanguage.googleapis.com/*"],
+  "optional_host_permissions": ["https://api.openai.com/*", "https://api.anthropic.com/*"],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https://api.openai.com https://api.anthropic.com https://generativelanguage.googleapis.com; base-uri 'none'; frame-ancestors 'none'"
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https://api.openai.com https://api.anthropic.com; base-uri 'none'; frame-ancestors 'none'"
   }
 }

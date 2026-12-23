@@ -2,7 +2,7 @@ import { availableLanguages, direction, isEnglish, languageName, languageTag, ui
 import { messages, type Messages } from '../i18n/messages.ts';
 import { consentVersion, defaultModels, detectProvider, isProvider, names, origins, providers, supportsFast, validModel, validSecret, type Settings, type Provider } from '../settings/preferences.ts';
 import { download, showItems } from '../settings/library.ts';
-import { hardLimit, softLimit, type Bookmark } from '../core/bookmarks.ts';
+import { batchSize, hardLimit, softLimit, type Bookmark } from '../core/bookmarks.ts';
 
 const ui = chrome.i18n.getUILanguage();
 const locale = uiLocale(ui);
@@ -23,12 +23,10 @@ const model = el<HTMLInputElement>('model');
 const apply = el<HTMLButtonElement>('apply');
 const library = el('library');
 const clear = el<HTMLButtonElement>('clear');
-const age = el<HTMLInputElement>('age');
 const accept = el<HTMLButtonElement>('accept');
 const links: Record<Provider, string[]> = {
   openai: ['https://platform.openai.com/api-keys', 'https://openai.com/api/pricing/', 'https://platform.openai.com/usage'],
   anthropic: ['https://platform.claude.com/settings/keys', 'https://platform.claude.com/docs/en/about-claude/pricing', 'https://platform.claude.com/settings/usage'],
-  gemini: ['https://aistudio.google.com/api-keys', 'https://aistudio.google.com/docs/pricing', 'https://aistudio.google.com/usage'],
 };
 for (const [id, doc, title] of [
   ['policy', 'privacy', locale === 'ja' ? 'プライバシーポリシー' : 'Privacy policy'],
@@ -54,10 +52,12 @@ for (const tag of availableLanguages(ui)) {
 let timer: number;
 let reloadRequired = false;
 
-function feedback(text: string) {
+function feedback(text: string, warning = true) {
   if (reloadRequired) return;
   el('status').textContent = text;
   window.clearTimeout(timer);
+  el('status').classList.toggle('warning', warning);
+  if (warning) return;
   timer = window.setTimeout(() => { el('status').textContent = ''; }, 4200);
 }
 
@@ -93,8 +93,6 @@ async function sendSettings<T>(request: object): Promise<T> {
 }
 
 const entry = el<HTMLFieldSetElement>('entry');
-const legacy = el<HTMLSelectElement>('legacy');
-const keep = el<HTMLButtonElement>('keep');
 let current: Settings | undefined;
 let refreshId = 0;
 let editing = false;
@@ -110,9 +108,9 @@ function renderModel() {
   const hint = editing ? detectProvider(inputKey()) : undefined;
   const mismatch = !!hint && provider !== hint;
   const detection = el('detection');
-  detection.textContent = mismatch ? t.mismatch : hint && !manual ? t.detected :
-    inputKey() && !known ? t.chooseManually : '';
-  detection.classList.toggle('warning', mismatch || !known);
+  const invalid = editing && !!inputKey() && (!hint || !validSecret(hint, inputKey()));
+  detection.textContent = invalid ? t.invalidKey : mismatch ? t.mismatch : '';
+  detection.classList.toggle('warning', mismatch || invalid);
   entry.disabled = !editing || saving;
   model.disabled = !known || saving;
   const custom = known && value !== defaultModels[provider];
@@ -121,14 +119,24 @@ function renderModel() {
   el('resetModel').hidden = !custom || saving;
   el('cancel').hidden = !editing || !current?.connection || saving;
   const needsConsent = !editing && current?.connection && current.connection.consent !== consentVersion;
-  const gemini = provider === 'gemini' && (editing || !!needsConsent);
-  el('terms').hidden = !gemini;
-  if (!gemini) age.checked = false;
   accept.hidden = !needsConsent;
-  accept.disabled = saving || (gemini && !age.checked);
-  apply.hidden = !!needsConsent;
+  accept.disabled = saving;
+  const consentRequired = editing || !!needsConsent;
+  const notices = el('notices');
+  notices.hidden = !consentRequired;
+  el('review').hidden = consentRequired;
+  const review = el<HTMLDetailsElement>('reviewNotices');
+  const actions = el('actions');
+  if (consentRequired && actions.parentElement !== notices) {
+    review.open = false;
+    notices.append(el('disclosures'), actions);
+  } else if (!consentRequired && actions.parentElement === notices) {
+    review.append(el('disclosures'));
+    el('modelActions').append(actions);
+  }
+  apply.hidden = !!needsConsent || (!editing && value === current?.connection?.model);
   apply.textContent = editing ? t.save : t.apply;
-  apply.disabled = saving || !known || mismatch || (gemini && !age.checked) ||
+  apply.disabled = saving || !known || mismatch || invalid ||
     (editing ? !inputKey() : value === current?.connection?.model);
   el('modelForm').hidden = !known || !!needsConsent;
   const group = el('providerLinks');
@@ -140,7 +148,7 @@ function renderModel() {
     link.href = href;
     link.target = '_blank';
     link.rel = 'noreferrer';
-    link.textContent = [t.keyTitle, t.fees, locale === 'ja' ? '利用状況' : locale === 'en' ? 'Usage' : t.api][index] + ' ↗';
+    link.textContent = [t.keyTitle, t.fees, t.usage][index] + ' ↗';
     group.append(link);
   });
 }
@@ -148,7 +156,6 @@ function renderModel() {
 function edit(open: boolean) {
   const connection = current?.connection;
   editing = open;
-  age.checked = false;
   manual = false;
   secret.value = '';
   service.value = '';
@@ -162,16 +169,12 @@ function edit(open: boolean) {
 
 function renderActive() {
   if (!current) return;
-  const { connection, permitted, usd: total, unknown, legacy: keys } = current;
-  el('migration').hidden = !keys.length;
-  editor.hidden = !!keys.length;
-  if (keys.length && !legacy.options.length) {
-    for (const provider of keys) legacy.add(new Option(names[provider], provider));
-  }
+  const { connection, permitted, usd: total, unknown } = current;
+  editor.hidden = false;
   el('grant').hidden = !connection || permitted || editing || connection.consent !== consentVersion;
   el('connection').textContent = !connection || editing ? '' : !permitted ? t.permission :
     connection.consent !== consentVersion ? '' : current.connected ? t.connected : t.unverified;
-  el('figures').hidden = !connection;
+  el('billingCard').hidden = !connection;
   fast.closest('label')!.hidden = editing || !connection || connection.consent !== consentVersion || !supportsFast(connection.provider, connection.model);
   if (!connection) return;
   const { provider } = connection;
@@ -194,10 +197,9 @@ async function refresh() {
   try {
     const data = await sendSettings<Settings>({ type: 'status' });
     if (id !== refreshId) return;
-    if (!Array.isArray(data?.legacy)) throw new Error();
     const old = current;
     current = data;
-    if (!old || old.connection?.id !== data.connection?.id || old.legacy.length !== data.legacy.length) {
+    if (!old || old.connection?.id !== data.connection?.id) {
       if (old && editing && !saving && secret.value) feedback(t.changed);
       edit(!data.connection);
     } else {
@@ -205,7 +207,8 @@ async function refresh() {
       renderModel();
       renderActive();
     }
-    if (data.unreadable) feedback(t.noKey);
+    if (data.unsupported) feedback(t.invalidKey + ' ' + t.keyNote);
+    if (data.unreadable) feedback(t.storage + ' ' + t.replaceNote);
     if (![...language.options].some(option => option.value === data.language) && languageTag(data.language)) {
       language.add(new Option(languageName(data.language), data.language));
     }
@@ -221,7 +224,7 @@ async function refresh() {
 async function change(message: object, notice: string) {
   try {
     const result = await sendSettings<unknown>(message);
-    if (result === true) feedback(notice);
+    if (result === true) feedback(notice, false);
     else if (result === 'staleLibrary') feedback(t.stale);
     else feedback(result === 'changed' ? t.changed : result === 'permission' ? t.permission : t.settingsFailed);
   } catch (error) { reportFailure(error); }
@@ -234,12 +237,6 @@ el('delete').onclick = () => {
   const id = current?.connection?.id;
   if (id && confirm(t.deleteConfirm)) void change({ type: 'key', id, secret: null }, t.deleted);
 };
-keep.onclick = async () => {
-  if (!confirm(t.keepConfirm)) return;
-  keep.disabled = true;
-  await change({ type: 'keep', provider: legacy.value }, t.saved);
-  keep.disabled = false;
-};
 async function allow(provider: Provider) {
   try {
     if (await chrome.permissions.request(origins(provider))) return true;
@@ -251,7 +248,6 @@ el('grant').onclick = async () => {
   if (current?.connection && await allow(current.connection.provider)) await refresh();
 };
 
-age.onchange = renderModel;
 accept.onclick = async () => {
   const connection = current?.connection;
   if (!connection || accept.disabled || accept.hidden) return;
@@ -264,7 +260,6 @@ accept.onclick = async () => {
 };
 
 secret.oninput = event => {
-  age.checked = false;
   const value = inputKey();
   const hint = detectProvider(value);
   const pasted = (event as InputEvent).inputType === 'insertFromPaste';
@@ -288,8 +283,16 @@ el('resetModel').onclick = () => {
   renderModel();
   if (!editing) editor.requestSubmit();
 };
-editor.onsubmit = async event => {
+apply.onclick = () => {
+  if (!editor.reportValidity()) return;
+  void saveSettings();
+};
+editor.onsubmit = event => {
   event.preventDefault();
+  if (!editing) void saveSettings();
+  else apply.focus();
+};
+async function saveSettings() {
   if (!current || saving || apply.disabled || apply.hidden) return;
   const id = current.connection?.id ?? null;
   const value = model.value.trim();
@@ -308,7 +311,7 @@ editor.onsubmit = async event => {
     saving = false;
     renderModel();
   }
-};
+}
 language.onchange = () => {
   language.disabled = true;
   void change({ type: 'language', language: language.value }, t.saved);
@@ -320,35 +323,45 @@ fast.onchange = () => {
 let items: Bookmark[] = [];
 let unreadableIds: string[] = [];
 let libraryId = 0;
+
 async function refreshLibrary() {
+  const id = ++libraryId;
+  const active = () => !library.hidden && id === libraryId;
   try {
-    const id = ++libraryId;
-    const list = await sendSettings<Bookmark[] | { unreadableIds: string[] }>({ type: 'bookmarks' });
-    if (library.hidden || id !== libraryId) return;
-    if (list && !Array.isArray(list) && Array.isArray(list.unreadableIds)) {
-      unreadableIds = list.unreadableIds;
-      items = [];
-      el('items').textContent = t.storage;
-      el('total').textContent = t.bookmarks + ' (' + count.format(unreadableIds.length) + ')';
-      csv.disabled = md.disabled = true;
-      clear.disabled = !unreadableIds.length;
-      el('limit').hidden = true;
-      return;
+    const ids = await sendSettings<string[]>({ type: 'bookmarks' });
+    if (!Array.isArray(ids)) throw new Error();
+    const next: Bookmark[] = [];
+    const failed: string[] = [];
+    for (let i = 0; i < ids.length; i += batchSize) {
+      if (!active()) return;
+      const batch = await sendSettings<{ items: Bookmark[]; unreadableIds: string[] }>({
+        type: 'readBatch', ids: ids.slice(i, i + batchSize),
+      });
+      next.push(...batch.items);
+      failed.push(...batch.unreadableIds);
     }
-    if (!Array.isArray(list)) throw new Error();
-    unreadableIds = [];
-    if (items.length && items.length === list.length && items.every((item, i) => item.id === list[i].id)) return items;
-    items = list;
-    el('total').textContent = t.exportAll + ' (' + count.format(items.length) + ')';
-    csv.disabled = md.disabled = clear.disabled = !items.length;
-    el('limit').hidden = items.length <= softLimit;
-    el('limit').textContent = items.length >= hardLimit ? t.full : t.nearLimit;
+    if (!active()) return;
+    next.sort((a, b) => b.savedAt.localeCompare(a.savedAt) || a.id.localeCompare(b.id));
+    const total = next.length + failed.length;
+    unreadableIds = failed;
+    el('total').textContent = (failed.length ? t.bookmarks : t.exportAll) + ' (' + count.format(total) + ')';
+    csv.disabled = md.disabled = !next.length;
+    clear.disabled = !total;
+    el('limit').hidden = total <= softLimit;
+    el('limit').textContent = total >= hardLimit ? t.full : t.nearLimit;
+    el('partial').hidden = !failed.length;
+    el('partial').textContent = t.partial + ' (' + count.format(failed.length) + (locale === 'ja' ? '件' : '') + ')';
+    if (items.length && items.length === next.length && items.every((item, i) => item.id === next[i].id)) return items;
+    items = next;
     showItems(el('items'), items, t, async id => {
       await change({ type: 'deleteBookmark', id }, t.removed);
       await refreshLibrary();
     });
+    if (!next.length && failed.length) el('items').replaceChildren();
     return items;
-  } catch (error) { reportFailure(error); }
+  } catch (error) {
+    if (active()) reportFailure(error);
+  }
 }
 function openLibrary(open: boolean) {
   if (reloadRequired) return;
@@ -361,6 +374,7 @@ function openLibrary(open: boolean) {
   window.scrollTo(0, 0);
   if (open) void refreshLibrary();
   else {
+    libraryId++;
     items = [];
     unreadableIds = [];
     el('items').replaceChildren();
@@ -371,11 +385,13 @@ function openLibrary(open: boolean) {
 async function exportAll(format: 'csv' | 'md') {
   // Another tab can save a bookmark while this page stays open.
   const latest = await refreshLibrary();
-  if (latest?.length) download(latest, format);
+  if (!latest?.length) return;
+  if (unreadableIds.length && !confirm(el('partial').textContent + '\n\n' + format.toUpperCase() + ' (' + count.format(latest.length) + ')')) return;
+  download(latest, format);
 }
 clear.onclick = async () => {
-  const ids = unreadableIds.length ? unreadableIds : items.map(item => item.id);
-  const warning = unreadableIds.length ? t.storage + '\n\n' : '';
+  const ids = [...unreadableIds, ...items.map(item => item.id)];
+  const warning = unreadableIds.length ? el('partial').textContent + '\n\n' : '';
   if (!ids.length || !confirm(warning + t.clear + ' (' + count.format(ids.length) + ')\n\n' + t.confirmClear)) return;
   clear.disabled = true;
   await change({ type: 'clearBookmarks', ids }, t.removed);
