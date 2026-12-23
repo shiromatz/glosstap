@@ -3,7 +3,7 @@ import type { ArticleSelection } from '../core/article.ts';
 import type { Messages } from '../i18n/messages.ts';
 import { direction, isEnglish, type Locale } from '../i18n/languages.ts';
 import type { Answer, Result } from '../core/reading.ts';
-import type { Snapshot } from '../core/bookmarks.ts';
+import { hardLimit, softLimit, type SaveResult, type Snapshot } from '../core/bookmarks.ts';
 
 const style = `
 :host { color-scheme: light; }
@@ -55,6 +55,8 @@ p + p { margin-top: 7px; }
 @keyframes spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { .spinner::before { animation: none; } }
 .warning { color: #905218; font-size: 14px; }
+.limit { padding: 10px; background: #fff6e7; border-radius: 8px; margin-bottom: 10px; }
+.limit button { margin-top: 6px; }
 `;
 
 function node<K extends keyof HTMLElementTagNameMap>(tag: K, value = '', className = '') {
@@ -108,13 +110,39 @@ function explanation(text: string, language: string) {
   return p;
 }
 
+// This separate, non-interactive host must never become the release target.
+export function holdHint(x: number, y: number, locale: Locale) {
+  const host = node('div');
+  host.lang = locale;
+  host.dir = direction(locale);
+  host.style.cssText = 'all:initial!important; position:fixed!important; inset:auto!important; z-index:2147483647!important; pointer-events:none!important; user-select:none!important; width:max-content!important; max-width:calc(100vw - 24px)!important;';
+  const label = node('div');
+  label.setAttribute('role', 'status');
+  label.dir = host.dir;
+  label.style.cssText = 'font:600 13px/1.45 system-ui,sans-serif; color:white; background:#145746; border-radius:8px; padding:5px 10px; box-shadow:0 2px 9px #12372e33; overflow-wrap:anywhere;';
+  host.attachShadow({ mode: 'closed' }).append(label);
+  return (text?: string) => {
+    if (!text) { host.remove(); return; }
+    if (!host.isConnected) document.documentElement.append(host);
+    label.textContent = text;
+    const { width, height } = host.getBoundingClientRect();
+    const viewport = document.documentElement;
+    const left = Math.max(8, Math.min(x + 12, viewport.clientWidth - width - 8));
+    const top = y + 20 + height <= viewport.clientHeight - 8 ? y + 20 : Math.max(8, y - height - 12);
+    host.style.setProperty('left', left + 'px', 'important');
+    host.style.setProperty('top', top + 'px', 'important');
+  };
+}
+
 export class Panel {
   host = node('div');
   private body = node('main');
   private section = node('section');
-  private title = node('span', 'GlossTap', 'brand');
+  private title = node('span', 'GlossTap · AI', 'brand');
+  private settings: (library?: boolean) => void;
+  private previousFocus = document.activeElement;
   private saveSlot = node('span');
-  private bookmark: (snapshot: Snapshot) => Promise<boolean>;
+  private bookmark: (snapshot: Snapshot) => Promise<SaveResult | false>;
   private t: Messages;
   private selection: ArticleSelection;
   private mode: Kind = 'word';
@@ -126,12 +154,13 @@ export class Panel {
   private dismiss: () => void;
 
   constructor(t: Messages, locale: Locale, selection: ArticleSelection,
-    ask: (kind: Kind) => void, settings: () => void, close: () => void,
-    bookmark: (snapshot: Snapshot) => Promise<boolean>) {
+    ask: (kind: Kind) => void, settings: (library?: boolean) => void, close: () => void,
+    bookmark: (snapshot: Snapshot) => Promise<SaveResult | false>) {
     this.t = t;
     this.selection = selection;
     this.ask = ask;
     this.bookmark = bookmark;
+    this.settings = settings;
     this.dismiss = close;
     const host = this.host;
     host.lang = locale;
@@ -157,6 +186,8 @@ export class Panel {
     this.section.append(header, this.body);
     shadow.append(this.section);
   }
+
+  focus() { this.body.focus({ preventScroll: true }); }
 
   private mount() {
     this.mounted = true;
@@ -280,10 +311,10 @@ export class Panel {
       output.append(line(t.grammar, 'rule label'));
       this.body.append(output);
     }
-    if (!result) output.append(line(t.loading, kind === 'word' ? 'loading spinner' : 'loading'));
+    if (!result) output.append(line(t.loading, kind === 'grammar' ? 'loading' : 'loading spinner'));
     else if ('error' in result) {
       output.append(line(t[result.error], 'warning'));
-      if (['busy', 'unknown', 'invalid', 'rate', 'fastUnavailable', 'billing', 'access', 'rejected'].includes(result.error)) {
+      if (['busy', 'unknown', 'invalid', 'rate', 'timeout', 'offline'].includes(result.error)) {
         actions.append(this.button(t.retry, () => this.ask(kind)));
       }
     } else {
@@ -291,9 +322,19 @@ export class Panel {
       const snapshot = { ...result, kind, translation: kind === 'grammar' ? this.translation?.answer : undefined };
       const save = this.button(t.bookmark, async () => {
         save.disabled = true;
-        const ok = await this.bookmark(snapshot).catch(() => false);
-        save.textContent = ok ? t.bookmarked : t.saveFailed;
-        save.disabled = ok;
+        const result = await this.bookmark(snapshot).catch(() => undefined);
+        save.textContent = result && result.saved ? t.bookmarked : t.saveFailed;
+        save.disabled = !!result && result.saved;
+        if (result) output.querySelector('.limit')?.remove();
+        if (result && result.count > softLimit) {
+          const notice = line((result.saved ? '' : t.notSaved + ' ') +
+            (result.count >= hardLimit ? t.full : t.nearLimit), 'warning');
+          notice.setAttribute('role', 'status');
+          const group = node('div', '', 'limit');
+          group.append(notice, this.button(t.showBookmarks, () => this.settings(true)));
+          output.prepend(group);
+          this.body.scrollTop = Math.max(0, output.offsetTop - 14);
+        }
       });
       this.saveSlot.append(save);
       if (kind === 'word') {
@@ -311,6 +352,10 @@ export class Panel {
   close() {
     cancelAnimationFrame(this.frame);
     this.abort.abort();
+    const restore = this.host.matches(':focus-within');
     this.host.remove();
+    if (restore && this.previousFocus instanceof HTMLElement && this.previousFocus.isConnected) {
+      this.previousFocus.focus({ preventScroll: true });
+    }
   }
 }

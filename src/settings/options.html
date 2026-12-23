@@ -30,6 +30,13 @@
             <div><dt data-t="keyStorage"></dt><dd data-t="privacy"></dd></div>
             <div><dt data-t="sentText"></dt><dd><span data-t="sharing"></span> <strong data-t="sensitive"></strong></dd></div>
           </dl>
+          <p class="detail" data-t="holdCost"></p>
+          <p class="detail" data-t="repeat"></p>
+          <p class="detail" data-t="ai"></p>
+          <div class="links">
+            <a id="policy" target="_blank" rel="noreferrer"></a>
+            <a id="support" target="_blank" rel="noreferrer"></a>
+          </div>
           <div id="migration" hidden>
             <p data-t="legacyHelp"></p>
             <label for="legacy" data-t="keepLabel"></label>
@@ -41,6 +48,7 @@
             <button id="replace" data-t="replace"></button>
             <button id="delete" data-t="remove" class="danger"></button>
           </div>
+          <p id="connection" role="status"></p>
           <button id="grant" data-t="grant" hidden></button>
           <form id="editor" autocomplete="off" hidden>
             <fieldset id="entry">
@@ -53,12 +61,29 @@
               </select>
               <small id="detection" aria-live="polite"></small>
             </fieldset>
+            <div class="links" id="providerLinks"></div>
             <div id="modelForm" hidden>
               <label for="model" data-t="model"></label>
               <input type="text" id="model" dir="ltr" required maxlength="128" spellcheck="false" aria-describedby="modelHelp">
               <small id="modelHelp"></small>
             </div>
+            <div id="terms" hidden>
+              <div id="geminiConditions">
+                <p data-t="geminiUse"></p>
+                <p data-t="geminiBilling"></p>
+                <p data-t="geminiData"></p>
+              </div>
+              <div class="links">
+                <a href="https://aistudio.google.com/docs/terms" target="_blank" rel="noreferrer" data-t="geminiTerms"></a>
+                <a href="https://aistudio.google.com/docs/available-regions" target="_blank" rel="noreferrer" data-t="geminiRegions"></a>
+              </div>
+              <label class="check">
+                <input type="checkbox" id="age" aria-describedby="geminiConditions">
+                <span data-t="gemini"></span>
+              </label>
+            </div>
             <div class="row">
+              <button id="accept" type="button" class="primary" hidden data-t="agree"></button>
               <button type="submit" id="apply" class="primary" disabled></button>
               <button type="button" id="cancel" data-t="cancel" hidden></button>
               <button type="button" id="resetModel" data-t="resetModel" hidden></button>
@@ -98,7 +123,7 @@
           </div>
           <p data-t="sessionHelp"></p>
           <p data-t="billingHelp"></p>
-          <p class="repeat" data-t="repeat"></p>
+          <small>USD · 2026-12-23</small>
         </section>
         <section>
           <h2 data-t="bookmarks"></h2>
@@ -115,7 +140,9 @@
         <strong id="total"></strong>
         <button id="csv" class="primary" disabled>CSV</button>
         <button id="md" disabled>Markdown</button>
+        <button id="clear" class="danger" data-t="clear" disabled></button>
       </div>
+      <p id="limit" role="status" hidden></p>
       <div id="items"></div>
     </div>
   </main>

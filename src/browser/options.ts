@@ -1,8 +1,8 @@
 import { availableLanguages, direction, isEnglish, languageName, languageTag, uiLocale } from '../i18n/languages.ts';
 import { messages, type Messages } from '../i18n/messages.ts';
-import { defaultModels, detectProvider, isProvider, names, origins, providers, supportsFast, validModel, validSecret, type Settings, type Provider } from '../settings/preferences.ts';
+import { consentVersion, defaultModels, detectProvider, isProvider, names, origins, providers, supportsFast, validModel, validSecret, type Settings, type Provider } from '../settings/preferences.ts';
 import { download, showItems } from '../settings/library.ts';
-import type { Bookmark } from '../core/bookmarks.ts';
+import { hardLimit, softLimit, type Bookmark } from '../core/bookmarks.ts';
 
 const ui = chrome.i18n.getUILanguage();
 const locale = uiLocale(ui);
@@ -22,6 +22,22 @@ const service = el<HTMLSelectElement>('provider');
 const model = el<HTMLInputElement>('model');
 const apply = el<HTMLButtonElement>('apply');
 const library = el('library');
+const clear = el<HTMLButtonElement>('clear');
+const age = el<HTMLInputElement>('age');
+const accept = el<HTMLButtonElement>('accept');
+const links: Record<Provider, string[]> = {
+  openai: ['https://platform.openai.com/api-keys', 'https://openai.com/api/pricing/', 'https://platform.openai.com/usage'],
+  anthropic: ['https://platform.claude.com/settings/keys', 'https://platform.claude.com/docs/en/about-claude/pricing', 'https://platform.claude.com/settings/usage'],
+  gemini: ['https://aistudio.google.com/api-keys', 'https://aistudio.google.com/docs/pricing', 'https://aistudio.google.com/usage'],
+};
+for (const [id, doc, title] of [
+  ['policy', 'privacy', locale === 'ja' ? 'プライバシーポリシー' : 'Privacy policy'],
+  ['support', 'support', locale === 'ja' ? 'ヘルプ' : 'Help'],
+]) {
+  const link = el<HTMLAnchorElement>(id);
+  link.href = doc + (locale === 'ja' ? '.ja' : '') + '.html';
+  link.textContent = title;
+}
 const csv = el<HTMLButtonElement>('csv');
 const md = el<HTMLButtonElement>('md');
 for (const provider of providers) service.add(new Option(names[provider], provider));
@@ -36,10 +52,44 @@ for (const tag of availableLanguages(ui)) {
 }
 
 let timer: number;
+let reloadRequired = false;
+
 function feedback(text: string) {
+  if (reloadRequired) return;
   el('status').textContent = text;
   window.clearTimeout(timer);
   timer = window.setTimeout(() => { el('status').textContent = ''; }, 4200);
+}
+
+function requireReload() {
+  if (reloadRequired) return;
+  reloadRequired = true;
+  window.clearTimeout(timer);
+  document.querySelector('main')!.hidden = true;
+  document.querySelector('nav')!.hidden = true;
+  secret.value = '';
+  const status = el('status');
+  status.className = 'warning';
+  status.textContent = t.versionMismatch;
+  status.after(el('support'));
+}
+
+class SettingsStorageError extends Error {}
+
+function reportFailure(error: unknown) {
+  feedback(error instanceof SettingsStorageError ? t.storage : t.settingsFailed);
+}
+
+async function sendSettings<T>(request: object): Promise<T> {
+  if (reloadRequired) throw new Error('Reload required');
+  const reply = await chrome.runtime.sendMessage({ type: 'settings', build: GLOSSTAP_BUILD, request });
+  // Older workers reply false to an unknown command and treat URLs with fragments as stopped pages.
+  // A current worker always wraps its result, even a false validation result.
+  if (reply === false || reply?.error === 'versionMismatch' ||
+      (reply?.error === 'stopped' && location.hash)) requireReload();
+  if (reply?.error === 'storage') throw new SettingsStorageError();
+  if (reloadRequired || !reply || typeof reply !== 'object' || !('result' in reply)) throw new Error('Invalid settings reply');
+  return reply.result;
 }
 
 const entry = el<HTMLFieldSetElement>('entry');
@@ -64,20 +114,41 @@ function renderModel() {
     inputKey() && !known ? t.chooseManually : '';
   detection.classList.toggle('warning', mismatch || !known);
   entry.disabled = !editing || saving;
-  el('modelForm').hidden = !known;
   model.disabled = !known || saving;
   const custom = known && value !== defaultModels[provider];
   el('modelHelp').textContent = known ? (custom && value ? t.customHelp + ' ' : '') +
     t.modelHelp + ' · ' + isolate(defaultModels[provider]) : '';
   el('resetModel').hidden = !custom || saving;
   el('cancel').hidden = !editing || !current?.connection || saving;
+  const needsConsent = !editing && current?.connection && current.connection.consent !== consentVersion;
+  const gemini = provider === 'gemini' && (editing || !!needsConsent);
+  el('terms').hidden = !gemini;
+  if (!gemini) age.checked = false;
+  accept.hidden = !needsConsent;
+  accept.disabled = saving || (gemini && !age.checked);
+  apply.hidden = !!needsConsent;
   apply.textContent = editing ? t.save : t.apply;
-  apply.disabled = saving || !known || mismatch || (editing ? !inputKey() : value === current?.connection?.model);
+  apply.disabled = saving || !known || mismatch || (gemini && !age.checked) ||
+    (editing ? !inputKey() : value === current?.connection?.model);
+  el('modelForm').hidden = !known || !!needsConsent;
+  const group = el('providerLinks');
+  if (group.dataset.provider === provider) return;
+  group.dataset.provider = provider ?? '';
+  group.replaceChildren();
+  if (known) links[provider].forEach((href, index) => {
+    const link = document.createElement('a');
+    link.href = href;
+    link.target = '_blank';
+    link.rel = 'noreferrer';
+    link.textContent = [t.keyTitle, t.fees, locale === 'ja' ? '利用状況' : locale === 'en' ? 'Usage' : t.api][index] + ' ↗';
+    group.append(link);
+  });
 }
 
 function edit(open: boolean) {
   const connection = current?.connection;
   editing = open;
+  age.checked = false;
   manual = false;
   secret.value = '';
   service.value = '';
@@ -97,9 +168,11 @@ function renderActive() {
   if (keys.length && !legacy.options.length) {
     for (const provider of keys) legacy.add(new Option(names[provider], provider));
   }
-  el('grant').hidden = !connection || permitted || editing;
+  el('grant').hidden = !connection || permitted || editing || connection.consent !== consentVersion;
+  el('connection').textContent = !connection || editing ? '' : !permitted ? t.permission :
+    connection.consent !== consentVersion ? '' : current.connected ? t.connected : t.unverified;
   el('figures').hidden = !connection;
-  fast.closest('label')!.hidden = editing || !connection || !supportsFast(connection.provider, connection.model);
+  fast.closest('label')!.hidden = editing || !connection || connection.consent !== consentVersion || !supportsFast(connection.provider, connection.model);
   if (!connection) return;
   const { provider } = connection;
   el('activeKey').textContent = isolate(names[provider]) + ' · ' + t.registered;
@@ -119,7 +192,7 @@ function renderActive() {
 async function refresh() {
   const id = ++refreshId;
   try {
-    const data: Settings = await chrome.runtime.sendMessage({ type: 'status' });
+    const data = await sendSettings<Settings>({ type: 'status' });
     if (id !== refreshId) return;
     if (!Array.isArray(data?.legacy)) throw new Error();
     const old = current;
@@ -140,16 +213,19 @@ async function refresh() {
     language.disabled = false;
     const tag = data.language === 'browser' ? browser : data.language;
     el('sentence').textContent = tag && isEnglish(tag) ? t.paraphrase : t.sentence;
-  } catch { feedback(t.storage); }
+  } catch (error) {
+    if (id === refreshId) reportFailure(error);
+  }
 }
 
 async function change(message: object, notice: string) {
   try {
-    const result = await chrome.runtime.sendMessage(message);
+    const result = await sendSettings<unknown>(message);
     if (result === true) feedback(notice);
-    else feedback(result === 'changed' ? t.changed : result === 'permission' ? t.permission : t.storage);
-  } catch { feedback(t.storage); }
-  await refresh();
+    else if (result === 'staleLibrary') feedback(t.stale);
+    else feedback(result === 'changed' ? t.changed : result === 'permission' ? t.permission : t.settingsFailed);
+  } catch (error) { reportFailure(error); }
+  if (!reloadRequired) await refresh();
 }
 
 el('replace').onclick = () => { edit(true); secret.focus(); };
@@ -175,7 +251,20 @@ el('grant').onclick = async () => {
   if (current?.connection && await allow(current.connection.provider)) await refresh();
 };
 
+age.onchange = renderModel;
+accept.onclick = async () => {
+  const connection = current?.connection;
+  if (!connection || accept.disabled || accept.hidden) return;
+  accept.disabled = true;
+  try {
+    if (current?.permitted || await allow(connection.provider)) {
+      await change({ type: 'accept', id: connection.id, consent: consentVersion }, t.saved);
+    }
+  } finally { renderModel(); }
+};
+
 secret.oninput = event => {
+  age.checked = false;
   const value = inputKey();
   const hint = detectProvider(value);
   const pasted = (event as InputEvent).inputType === 'insertFromPaste';
@@ -201,7 +290,7 @@ el('resetModel').onclick = () => {
 };
 editor.onsubmit = async event => {
   event.preventDefault();
-  if (!current || saving || apply.disabled) return;
+  if (!current || saving || apply.disabled || apply.hidden) return;
   const id = current.connection?.id ?? null;
   const value = model.value.trim();
   if (!validModel(value)) return feedback(t.invalidModel);
@@ -214,8 +303,7 @@ editor.onsubmit = async event => {
   try {
     // Request access directly in the submit gesture, before any asynchronous storage work.
     if (!(current.connection?.provider === provider && current.permitted) && !await allow(provider)) return;
-    if ((current.connection?.id ?? null) !== id || !editing) return;
-    await change({ type: 'key', id, provider, model: value, secret: key }, t.saved);
+    await change({ type: 'key', id, provider, model: value, secret: key, consent: consentVersion }, t.saved);
   } finally {
     saving = false;
     renderModel();
@@ -230,23 +318,40 @@ fast.onchange = () => {
   void change({ type: 'fast', id: current?.connection?.id, fast: fast.checked }, t.saved);
 };
 let items: Bookmark[] = [];
+let unreadableIds: string[] = [];
+let libraryId = 0;
 async function refreshLibrary() {
   try {
-    const list = await chrome.runtime.sendMessage({ type: 'bookmarks' });
-    if (library.hidden) return;
+    const id = ++libraryId;
+    const list = await sendSettings<Bookmark[] | { unreadableIds: string[] }>({ type: 'bookmarks' });
+    if (library.hidden || id !== libraryId) return;
+    if (list && !Array.isArray(list) && Array.isArray(list.unreadableIds)) {
+      unreadableIds = list.unreadableIds;
+      items = [];
+      el('items').textContent = t.storage;
+      el('total').textContent = t.bookmarks + ' (' + count.format(unreadableIds.length) + ')';
+      csv.disabled = md.disabled = true;
+      clear.disabled = !unreadableIds.length;
+      el('limit').hidden = true;
+      return;
+    }
     if (!Array.isArray(list)) throw new Error();
+    unreadableIds = [];
     if (items.length && items.length === list.length && items.every((item, i) => item.id === list[i].id)) return items;
     items = list;
     el('total').textContent = t.exportAll + ' (' + count.format(items.length) + ')';
-    csv.disabled = md.disabled = !items.length;
+    csv.disabled = md.disabled = clear.disabled = !items.length;
+    el('limit').hidden = items.length <= softLimit;
+    el('limit').textContent = items.length >= hardLimit ? t.full : t.nearLimit;
     showItems(el('items'), items, t, async id => {
       await change({ type: 'deleteBookmark', id }, t.removed);
       await refreshLibrary();
     });
     return items;
-  } catch { feedback(t.storage); }
+  } catch (error) { reportFailure(error); }
 }
 function openLibrary(open: boolean) {
+  if (reloadRequired) return;
   el('status').textContent = '';
   library.hidden = !open;
   el('settings').hidden = open;
@@ -257,8 +362,9 @@ function openLibrary(open: boolean) {
   if (open) void refreshLibrary();
   else {
     items = [];
+    unreadableIds = [];
     el('items').replaceChildren();
-    csv.disabled = md.disabled = true;
+    csv.disabled = md.disabled = clear.disabled = true;
     void refresh();
   }
 }
@@ -267,6 +373,15 @@ async function exportAll(format: 'csv' | 'md') {
   const latest = await refreshLibrary();
   if (latest?.length) download(latest, format);
 }
+clear.onclick = async () => {
+  const ids = unreadableIds.length ? unreadableIds : items.map(item => item.id);
+  const warning = unreadableIds.length ? t.storage + '\n\n' : '';
+  if (!ids.length || !confirm(warning + t.clear + ' (' + count.format(ids.length) + ')\n\n' + t.confirmClear)) return;
+  clear.disabled = true;
+  await change({ type: 'clearBookmarks', ids }, t.removed);
+  await refreshLibrary();
+  clear.disabled = !items.length && !unreadableIds.length;
+};
 csv.onclick = () => exportAll('csv');
 md.onclick = () => exportAll('md');
 el('openBookmarks').onclick = el('showBookmarks').onclick = () => openLibrary(true);
@@ -276,3 +391,4 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' || (area === 'session' && changes.session)) void refresh();
 });
 void refresh();
+if (location.hash === '#bookmarks') openLibrary(true);
