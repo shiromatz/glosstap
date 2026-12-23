@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>GlossTap</title>
+  <link rel="icon" href="icon32.png">
+  <link rel="stylesheet" href="options.css">
+  <script defer src="options.js"></script>
+</head>
+<body>
+  <header>
+    <img src="icon48.png" alt="" width="36" height="36">GlossTap
+    <div id="status" role="status"></div>
+    <nav>
+      <button id="showSettings" data-t="settings" aria-pressed="true"></button>
+      <button id="showBookmarks" data-t="bookmarks" aria-pressed="false"></button>
+    </nav>
+  </header>
+  <main>
+    <div id="settings">
+    <h1 data-t="settings"></h1>
+    <p data-t="intro" class="intro"></p>
+    <div class="grid">
+      <div>
+        <section>
+          <h2 data-t="api"></h2>
+          <dl class="notices">
+            <div><dt data-t="fees"></dt><dd data-t="keyHelp"></dd></div>
+            <div><dt data-t="keyStorage"></dt><dd data-t="privacy"></dd></div>
+            <div><dt data-t="sentText"></dt><dd><span data-t="sharing"></span> <strong data-t="sensitive"></strong></dd></div>
+          </dl>
+          <div id="migration" hidden>
+            <p data-t="legacyHelp"></p>
+            <label for="legacy" data-t="keepLabel"></label>
+            <select id="legacy"></select>
+            <button id="keep" class="primary" data-t="keep"></button>
+          </div>
+          <div id="registered" class="row" hidden>
+            <strong id="activeKey"></strong>
+            <button id="replace" data-t="replace"></button>
+            <button id="delete" data-t="remove" class="danger"></button>
+          </div>
+          <button id="grant" data-t="grant" hidden></button>
+          <form id="editor" autocomplete="off" hidden>
+            <fieldset id="entry">
+              <label for="secret" data-t="keyTitle"></label>
+              <input type="password" id="secret" dir="ltr" required spellcheck="false" autocomplete="off" aria-describedby="keyNote">
+              <small id="keyNote"></small>
+              <label for="provider" data-t="provider"></label>
+              <select id="provider" required aria-describedby="detection">
+                <option value="" data-t="chooseProvider" disabled></option>
+              </select>
+              <small id="detection" aria-live="polite"></small>
+            </fieldset>
+            <div id="modelForm" hidden>
+              <label for="model" data-t="model"></label>
+              <input type="text" id="model" dir="ltr" required maxlength="128" spellcheck="false" aria-describedby="modelHelp">
+              <small id="modelHelp"></small>
+            </div>
+            <div class="row">
+              <button type="submit" id="apply" class="primary" disabled></button>
+              <button type="button" id="cancel" data-t="cancel" hidden></button>
+              <button type="button" id="resetModel" data-t="resetModel" hidden></button>
+            </div>
+          </form>
+          <label class="speed" hidden>
+            <span><bdi dir="ltr">Fast <span class="rate">2×</span></bdi><small data-t="fastHint"></small></span>
+            <input id="fast" type="checkbox" role="switch" disabled>
+          </label>
+        </section>
+        <section>
+          <h2 data-t="reading"></h2>
+          <label for="language" data-t="languageLabel"></label>
+          <select id="language" disabled></select>
+        </section>
+      </div>
+      <div>
+        <section class="instructions">
+          <h2 data-t="how"></h2>
+          <ol>
+            <li data-t="registerStep"></li>
+            <li><span data-t="activate"></span><small data-t="reactivate"></small></li>
+            <li data-t="lookupStep"></li>
+          </ol>
+          <dl class="shortcuts">
+            <div><dt><kbd data-t="hold"></kbd></dt><dd id="sentence"></dd></div>
+            <div><dt><kbd dir="ltr">Esc</kbd> <span data-t="otherClose"></span></dt><dd data-t="dismiss"></dd></div>
+          </dl>
+        </section>
+        <section>
+          <h2 data-t="session"></h2>
+          <div id="figures" hidden>
+          <p><strong id="billingProvider" dir="ltr"></strong> · <span id="estimate"></span></p>
+          <output id="cost">—</output>
+          <p id="prior" hidden></p>
+          <div class="usage"><span data-t="unknownCount"></span><b id="unknown">—</b></div>
+          </div>
+          <p data-t="sessionHelp"></p>
+          <p data-t="billingHelp"></p>
+          <p class="repeat" data-t="repeat"></p>
+        </section>
+        <section>
+          <h2 data-t="bookmarks"></h2>
+          <p data-t="bookmarkHelp"></p>
+          <button id="openBookmarks" data-t="showBookmarks"></button>
+        </section>
+      </div>
+    </div>
+    </div>
+    <div id="library" hidden>
+      <h1 data-t="bookmarks"></h1>
+      <p class="intro" data-t="bookmarkHelp"></p>
+      <div class="row exports">
+        <strong id="total"></strong>
+        <button id="csv" class="primary" disabled>CSV</button>
+        <button id="md" disabled>Markdown</button>
+      </div>
+      <div id="items"></div>
+    </div>
+  </main>
+</body>
+</html>
