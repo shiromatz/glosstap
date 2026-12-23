@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Privacy policy · GlossTap</title>
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body>
+  <nav><a class="brand" href="https://shiromatz.github.io/glosstap/">GlossTap</a> <a href="privacy.ja.html">日本語</a></nav>
+  <main>
+    <h1>Privacy policy</h1>
+    <p>Updated December 23, 2026. GlossTap helps you read English web pages. The extension is free. Your selected AI provider can charge you. Read the <a href="support.html">Help</a> before entering a key.</p>
+    <h2>What happens on a page</h2>
+    <p>You choose which pages to enable, one page at a time. GlossTap checks the page address, headings, article elements, mouse position and timing, text selection and visibility locally. These checks detect page changes and identify the word you clicked. Activation alone sends no article data. Incognito is disabled.</p>
+    <p>A lookup sends the target sentence, the selected word or sentence task, up to two preceding sentences, your answer language, the model and instructions. This can include names, postal addresses or email addresses in the text itself. The page URL, title and browsing history are not attached as metadata. Avoid private mail, confidential material and personal data. Page changes and hidden text cannot always be detected.</p>
+    <p>Word requests start on click. If you press and hold the left mouse button on a word, the sentence request starts before you release the button. Your provider may charge you if you cancel after the request starts, double-click or switch to another word. After a double-click one lookup can remain in memory until the next word lookup, leaving the document or disabling GlossTap. It can be reused for the same occurrence once. Sentence, grammar and retry actions send separate requests.</p>
+    <h2>Who receives information</h2>
+    <p>The extension sends HTTPS requests directly to the chosen provider using your key for authentication. The provider can see network information such as your IP address. GlossTap has no developer backend, advertising or analytics. The developer does not receive your key, article text, answers or bookmarks through the extension.</p>
+    <ul>
+    <li><a href="https://developers.openai.com/api/docs/guides/your-data">OpenAI</a> receives requests with response storage turned off. OpenAI may keep abuse-monitoring logs for up to 30 days, with exceptions.</li>
+    <li><a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data">Anthropic</a> normally deletes API inputs and outputs within 30 days, subject to contract and safety exceptions.</li>
+    </ul>
+    <p>Provider policies, your contract and applicable law govern retention. Disabling response storage or deleting local data does not erase provider logs. External links open sites operated by their respective owners.</p>
+    <p>GitHub Pages hosts the public website. GitHub logs IP addresses of visitors for security. <a href="https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection">About GitHub Pages data collection</a></p>
+    <h2>What stays in Chrome</h2>
+    <p>GlossTap stores one encrypted API key, provider, consent version, model, Fast preference and language in this Chrome profile. Session storage holds activation identifiers, connection status and cost counters until reset or browser restart. No Chrome Sync is used.</p>
+    <p>Bookmarks are saved only on request. They contain the sentence, displayed answers, language and time, excluding prior context and page metadata. Bookmark contents and the API key use separate AES-GCM keys stored alongside the encrypted data. Local encryption cannot protect against a compromised browser, device or malicious extension update. Upgrading earlier plaintext storage does not guarantee erasure of old disk copies.</p>
+    <h2>Control and deletion</h2>
+    <p>Use Settings to replace or delete the key. Revoke it separately with the provider. Saved bookmarks remain until you delete them individually, delete all or remove the extension. Exported CSV and Markdown files contain plain text and remain on disk until you delete them. Uninstalling GlossTap removes its data from Chrome, but copies may remain on disk. Exported files and data held by providers remain.</p>
+    <h2>Limited use and contact</h2>
+    <p>GlossTap uses information received through Chrome and Google APIs only for its reading features in accordance with the <a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use">Chrome Web Store User Data Policy, including Limited Use</a>. The developer does not sell data, use it for advertising or credit decisions, or access the text you read.</p>
+    <p>For questions use <a href="https://github.com/shiromatz/glosstap/issues">GitHub Issues</a>. Reports posted there are public. Never include API keys, personal data or private text. See the <a href="support.html">security instructions</a> for private reports.</p>
+  </main>
+</body>
+</html>

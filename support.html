@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Setup and help · GlossTap</title>
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body>
+  <nav><a class="brand" href="https://shiromatz.github.io/glosstap/">GlossTap</a> <a href="support.ja.html">日本語</a></nav>
+  <main>
+    <h1>Setup and help</h1>
+    <p>GlossTap is for people managing their own API accounts on desktop Chrome 128 or later. AI answers can be wrong. Check important interpretations against the original. See the <a href="privacy.html">privacy policy</a>.</p>
+    <h2>Before saving a key</h2>
+    <p>Use a dedicated key restricted to the required model and endpoint where available. Limit usage and monitor billing with the provider. A budget alert may not stop spending. A ChatGPT subscription does not include standard API billing. Use a standard OpenAI or Anthropic API key. GlossTap blocks unfamiliar formats. Never paste an administrator key or an account login token.</p>
+    <ul>
+    <li>OpenAI · <a href="https://platform.openai.com/api-keys">Keys and revocation</a> · <a href="https://platform.openai.com/usage">Usage</a> · <a href="https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety">Key safety</a></li>
+    <li>Anthropic · <a href="https://platform.claude.com/settings/keys">Keys and revocation</a> · <a href="https://platform.claude.com/settings/usage">Usage</a> · <a href="https://platform.claude.com/docs/en/manage-claude/authentication">Browser restrictions</a></li>
+    </ul>
+    <p>API providers advise keeping keys out of browsers. GlossTap uses your key directly in Chrome. Use a device you trust and check that your provider allows this. Avoid confidential material.</p>
+    <h2>Read an article</h2>
+    <p>Settings opens on first installation. Pin GlossTap, then paste the key in Settings. Review the provider, model, data use and charges. Choose <strong>Agree and save key</strong>, then allow access to that provider when Chrome asks. Saving makes no API request. Click the toolbar icon on an English article to turn it on for that document. Re-enable after changing pages or keys.</p>
+    <p>Click a word for its meaning. For the whole sentence, hold the left mouse button on a word, even a common word such as “the”. The request starts when you see <strong>Translating sentence…</strong> or <strong>Rephrasing…</strong>. Release the button to open the panel. If you keep holding, a check mark appears when the answer is ready.</p>
+    <p>Press Esc to cancel a hold. Your provider may charge you if the request has already started. Choose <strong>Explain grammar</strong> for more help. Tab enters the panel and Esc closes it. Double-clicks and retries can cost money. </p>
+    <p>In the <a href="https://shiromatz.github.io/glosstap/sample.html">practice article</a>, click the first <em>bank</em>, press Esc to close the panel and click the second <em>bank</em>. After a double-click you can click the same occurrence again to reuse one lookup. With English as the answer language, sentence help gives a plain-English paraphrase.</p>
+    <h2>Costs and bookmarks</h2>
+    <p>The default models are gpt-6-luna for OpenAI and claude-haiku-5-5 for Anthropic. As of December 2026, Fast is available only for the default OpenAI model at twice the standard rate. Changing models turns Fast off. Estimates exclude other models and requests with unknown costs. Totals reset when Chrome restarts. Actual charges may be higher. Check your provider for actual charges.</p>
+    <p>Use Bookmark in the panel to save the sentence and answer. If some entries cannot be read, review the count and confirm to export only the readable entries. Deleting all also removes unreadable entries.</p>
+    <p>Export before clearing bookmarks or changing installations. Once you have more than 1,000 bookmarks, GlossTap reminds you to export them and free up space. You can save up to 2,000. To make room, you can also delete individual entries. Exported files are unencrypted. Deletion is permanent. An unpacked install and a store install can have separate storage.</p>
+    <h2>When something goes wrong</h2>
+    <p>If the settings page and GlossTap are running different versions, open <code>chrome://extensions</code>. Reload GlossTap, then reopen Settings. If there is no reload button or the warning persists, quit Chrome completely and restart it. You don’t need to uninstall GlossTap or delete your key.</p>
+    <p>If GlossTap asks for your consent again for a saved key, review the notices. Choose <strong>I agree to the above</strong>. GlossTap sends no API request to your AI provider when you give consent.</p>
+    <p>If GlossTap couldn’t read or save local data, try again. If it couldn’t confirm the result, reopen Settings and check whether the change was saved.</p>
+    <p>If nothing happens, check that the icon shows ON. Use a mouse on visible English text in a web article and clear any text selection. If the request fails, check your key permissions, Chrome’s access to the provider, credit balance and whether the model supports structured JSON. Check for regional restrictions and any limits your organization sets. A valid key may still be blocked by browser restrictions. After a timeout, check usage before retrying.</p>
+    <h2>Report a problem</h2>
+    <p>For ordinary bugs use <a href="https://github.com/shiromatz/glosstap/issues">GitHub Issues</a> with Chrome and extension versions and a made-up sentence. Never include keys, logs or private text. For security concerns use the private report option under <a href="https://github.com/shiromatz/glosstap/security">Security</a> if available. Otherwise request private contact without giving sensitive details. Revoke a suspected leaked key immediately at the provider.</p>
+  </main>
+</body>
+</html>

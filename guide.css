@@ -1,0 +1,28 @@
+* { box-sizing: border-box; }
+html { color-scheme: light; background: #f7f9f6; }
+body { max-width: 56rem; margin: auto; padding: 1.6rem clamp(1rem, 5vw, 4rem) 4rem; font: 1rem/1.75 system-ui, sans-serif; color: #203f39; overflow-wrap: anywhere; }
+nav, footer, .actions { display: flex; align-items: center; gap: .75rem 1.5rem; flex-wrap: wrap; font-weight: 600; }
+nav { justify-content: space-between; padding-bottom: 1rem; border-bottom: 1px solid #c6ddd3; }
+footer { margin-top: 3rem; padding-top: 1.2rem; border-top: 1px solid #c6ddd3; font-size: .93rem; }
+a { color: #05604b; text-underline-offset: .2em; }
+a:hover { color: #173831; }
+:focus-visible { outline: 3px solid #0e765f; outline-offset: 4px; }
+.brand { font-size: 1.4rem; font-weight: 780; letter-spacing: -.05em; text-decoration: none; }
+.brand::before { content: ''; display: inline-block; width: .6em; height: .85em; margin-right: .43em; border-radius: .18em .04em .04em .18em; background: #0f644e; box-shadow: .13em .12em #e6b456; }
+h1, h2 { line-height: 1.4; margin: 1.55em 0 .55em; color: #113f34; text-wrap: balance; }
+h1 { font-size: clamp(1.85rem, 5vw, 2.7rem); letter-spacing: -.03em; }
+h2 { font-size: 1.3rem; }
+li { margin: .5em 0; }
+.eyebrow { margin: 2.7rem 0 .6rem; font-size: .85rem; font-weight: 700; letter-spacing: .07em; color: #236759; }
+.hero { margin: 0; }
+.lede { font-size: 1.1rem; }
+.actions { margin: 1.6rem 0 2rem; }
+.button { padding: .6rem 1.25rem; border-radius: .65rem; background: #116750; color: white; text-decoration: none; }
+.button:hover { background: #113f34; color: white; }
+.example { padding: clamp(1rem, 4vw, 2rem); border-radius: 1.1rem; border: 1px solid #d0ded6; background: white; }
+.example h2 { margin: 0; font-size: 1.15rem; }
+.prose { font: clamp(1.2rem, 3vw, 1.52rem)/1.65 Georgia, serif; color: #1c4039; }
+mark { background: #ffe4a8; color: inherit; padding: .03em .12em; border-radius: .16em; }
+details { border-top: 1px solid #dce6df; }
+summary { cursor: pointer; color: #08624e; padding: .7rem 0; font-weight: 640; }
+details p { margin: 0 0 1.25rem 1.2rem; }

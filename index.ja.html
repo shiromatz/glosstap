@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>GlossTap · 英文を、文脈に沿って読む</title>
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body>
+  <nav><span class="brand">GlossTap</span> <a href="index.html" lang="en">English</a></nav>
+  <main>
+    <p class="eyebrow">Chrome 拡張機能 · 英文読解</p>
+    <h1 class="hero">英文を、文脈に沿って読む</h1>
+    <p class="lede">単語をクリックすると、その文に合う意味が分かります。マウスの左ボタンを長押しして案内が出たら、ボタンを離すと一文の訳が開きます。やさしい英語での言い換えや文法解説も読め、回答はブックマークできます。</p>
+    <div class="actions"><a class="button" href="support.ja.html">設定と使い方</a><a href="privacy.ja.html">プライバシーポリシー</a></div>
+    <section class="example">
+      <h2>同じ文の中でも、意味は変わります</h2>
+      <p class="prose" lang="en">After visiting the <mark>bank</mark>, Maya took a shortcut to the river and sat on its <mark>bank</mark>.</p>
+      <p>下の項目を開くと、あらかじめ用意した回答例が表示されます。このデモにキーは不要です。API への送信もありません。</p>
+      <details><summary lang="en">visiting the bank</summary><p>銀行。マヤがお金を扱う施設に立ち寄ったことを表します。</p></details>
+      <details><summary lang="en">sat on its bank</summary><p>川岸。its が直前の the river を指すため、ここでは川沿いの土地を意味します。</p></details>
+      <details><summary>一文の訳</summary><p>銀行に寄ったあと、マヤは近道で川まで行き、川岸に腰を下ろした。</p></details>
+      <details><summary>文法解説</summary><p>took と sat はどちらも Maya を主語とする動詞です。文頭の After visiting the bank は、この二つの動作がいつ起きたかを示しています。</p></details>
+    </section>
+    <h2>拡張機能で調べるには</h2>
+    <p>GlossTap は無料です。実際に調べるにはパソコン版 Chrome 128 以上、マウス、ご自身の OpenAI または Anthropic の API キーが必要です。問い合わせごとに提供元から料金を請求される場合があります。</p>
+    <p>読みたいページごとに有効にします。問い合わせると、対象の文、直前の最大2文、調べる語、モデルと回答言語が Chrome から提供元に直接送られます。個人情報や機密情報を含む文章には使わないでください。AI の回答には誤りが含まれる場合があります。</p>
+    <p><a href="sample.html">拡張機能で試せる練習用の英文を開く</a></p>
+  </main>
+  <footer><a href="https://github.com/shiromatz/glosstap">GitHub</a><a href="support.ja.html">ヘルプとお問い合わせ</a><a href="privacy.ja.html">プライバシーポリシー</a></footer>
+</body>
+</html>
