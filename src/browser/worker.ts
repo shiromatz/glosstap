@@ -15,7 +15,7 @@ const t = messages(locale);
 const optionsURL = chrome.runtime.getURL('options.html');
 const stopped = { error: 'stopped' } as const;
 const http = (url?: string) => !!url && /^https?:\/\//.test(url);
-let pending: AbortController | undefined;
+let pending: { controller: AbortController; wordPage?: Page } | undefined;
 let unreadable = false;
 
 async function answerLanguage() {
@@ -125,7 +125,7 @@ async function settings(state: Session, msg: Record<string, unknown>) {
       if (!connection || !validModel(msg.model)) return false;
       if (connection.model !== msg.model) {
         await updateConnection({ ...connection, model: msg.model });
-        pending?.abort();
+        pending?.controller.abort();
         await resetPanels(state);
       }
       return true;
@@ -149,7 +149,7 @@ async function settings(state: Session, msg: Record<string, unknown>) {
         next = await replaceKey(provider, model, secret);
       }
       unreadable = false;
-      pending?.abort();
+      pending?.controller.abort();
       delete state.usage;
       if (next) usageFor(state, next.id);
       await resetPanels(state, !next);
@@ -177,7 +177,7 @@ function finish(outcome: Outcome, tab: number, page: Page, id: string) {
       await save(state);
     }
     return state.pages[tab]?.token === page.token ? outcome.result : stopped;
-  }).finally(() => { pending = undefined; });
+  });
 }
 
 type Reply = Result | { network: Promise<Result> };
@@ -190,7 +190,9 @@ async function lookup(state: Session, tab: number, page: Page, msg: Record<strin
   const language = effective(await answerLanguage());
   if (!language) return { error: 'language' };
   const { id, provider } = connection;
-  if (pending || Date.now() - state.lastRequest < 200 || deadline - Date.now() < 1000) return { error: 'busy' };
+  // The content script shares a repeated word's request. A new lookup from this page
+  // can supersede a dismissed word, but never take over a different page's request.
+  if ((pending && pending.wordPage?.token !== page.token) || deadline - Date.now() < 1000) return { error: 'busy' };
   if (!await chrome.permissions.contains(origins(provider))) return { error: 'permission' };
   const secret = await readKey(connection).catch(() => { unreadable = true; return null; });
   if (!secret) return { error: 'noKey' };
@@ -198,7 +200,6 @@ async function lookup(state: Session, tab: number, page: Page, msg: Record<strin
   // Reserve the unknown charge before dispatch so worker termination is visible.
   const usage = usageFor(state, id);
   usage.unknown++;
-  state.lastRequest = Date.now();
   await save(state);
   const confirmed = await notify(tab, page, 'confirm', { requestId });
   const remaining = deadline - Date.now();
@@ -207,10 +208,15 @@ async function lookup(state: Session, tab: number, page: Page, msg: Record<strin
     await save(state);
     return { error: confirmed ? 'busy' : 'cancelled' };
   }
-  pending = new AbortController();
-  const signal = AbortSignal.any([pending.signal, AbortSignal.timeout(remaining)]);
+  const controller = new AbortController();
+  pending?.controller.abort();
+  pending = { controller, wordPage: kind === 'word' ? page : undefined };
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(remaining)]);
   const network = request(secret, target, kind, language, connection, signal)
-    .then(outcome => finish(outcome, tab, page, id));
+    .then(outcome => finish(outcome, tab, page, id))
+    .finally(() => {
+      if (pending?.controller === controller) pending = undefined;
+    });
   return { network };
 }
 

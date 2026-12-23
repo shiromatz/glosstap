@@ -4,7 +4,6 @@ export type Page = { documentId: string; token: string };
 export type Session = {
   pages: Record<number, Page>;
   usage?: Usage & { id: string };
-  lastRequest: number;
 };
 
 async function initialize() {
@@ -12,7 +11,7 @@ async function initialize() {
   await Promise.all([chrome.storage.local.setAccessLevel({ accessLevel }),
     chrome.storage.session.setAccessLevel({ accessLevel })]);
   const { session } = await chrome.storage.session.get('session');
-  return (session ?? { pages: {}, lastRequest: 0 }) as Session;
+  return (session ?? { pages: {} }) as Session;
 }
 
 // Only the worker mutates the session. Network promises are returned inside a
