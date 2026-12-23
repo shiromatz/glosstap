@@ -49,8 +49,6 @@ test('provider requests, structured responses and prices', () => {
     openai: { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text }] }],
       usage: { input_tokens: 100, output_tokens: 10, input_tokens_details: { cached_tokens: 0 } }, service_tier: 'fast' },
     anthropic: { stop_reason: 'end_turn', content: [part], usage: { input_tokens: 100, output_tokens: 10 } },
-    gemini: { status: 'completed', steps: [{ type: 'model_output', content: [part] }],
-      usage: { total_input_tokens: 100, total_output_tokens: 8, total_thought_tokens: 2 } },
   };
   for (const name of providers) {
     const model = defaultModels[name];
@@ -60,7 +58,7 @@ test('provider requests, structured responses and prices', () => {
     assert(JSON.stringify(headers).includes('dummy-key'));
     if (name !== 'anthropic') assert.equal(body.store, false);
     assert.equal(responseText(name, replies[name]), text);
-    assert.equal(estimate(name, model, replies[name]), ({ openai: 30, anthropic: 15, gemini: 55 })[name] / 1e6);
+    assert.equal(estimate(name, model, replies[name]), ({ openai: 30, anthropic: 15 })[name] / 1e6);
     assert.equal(estimate(name, 'unknown', replies[name]), null);
   }
 });
@@ -71,7 +69,13 @@ test('reject administrator keys, login tokens and provider mismatches', () => {
   assert(!validSecret('anthropic', 'sk-ant-oat01-EXAMPLE'));
   assert(!validSecret('openai', 'sk-ant-api03-EXAMPLE'));
   assert(!validModel('sk-proj-EXAMPLE'));
-  assert(validSecret('gemini', 'AIzaEXAMPLE'));
+  assert(validSecret('openai', 'sk-proj-EXAMPLE'));
+  assert(validSecret('anthropic', 'sk-ant-api03-EXAMPLE'));
+  for (const provider of providers) {
+    assert(!validSecret(provider, 'unknown-EXAMPLE'));
+    assert(!validSecret(provider, 'sk-ant-other-EXAMPLE'));
+    assert(!validSecret(provider, 'sk-proj-'));
+  }
 });
 
 test('distinguish provider restrictions, rate limits, credits and fast availability', () => {

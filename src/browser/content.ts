@@ -62,23 +62,25 @@ function install() {
   // Only a dismissed double-click can pass its result to the next word lookup.
   let reusable: WordLookup | undefined;
   let down: Press | undefined;
-  let pendingHold: number | undefined;
+  let pendingDetail: number | undefined;
   let english = false;
+  let source: ArticleSelection | undefined;
   let owner: HTMLElement | undefined;
 
   function close() {
     clearTimeout(timer);
     timer = undefined;
-    if (pendingHold !== undefined && chrome.runtime?.id) {
-      void chrome.runtime.sendMessage({ type: 'cancelHold', token, requestId: pendingHold }).catch(() => {});
+    if (pendingDetail !== undefined && chrome.runtime?.id) {
+      void chrome.runtime.sendMessage({ type: 'cancelDetail', token, requestId: pendingDetail }).catch(() => {});
     }
-    pendingHold = undefined;
+    pendingDetail = undefined;
     requestId++;
     wordClick = undefined;
     clearTimeout(down?.timer);
     down?.hold?.hint();
     down = undefined;
     owner = undefined;
+    source = undefined;
     panel?.close();
     panel = undefined;
   }
@@ -114,13 +116,21 @@ function install() {
     return document.getSelection()?.isCollapsed !== false;
   }
 
+  function unchanged(selection: ArticleSelection) {
+    if (typeof selection.result === 'string') return true;
+    const { range } = selection;
+    if (range.collapsed || !range.startContainer.isConnected) return false;
+    const rect = range.getBoundingClientRect();
+    return sameWord(selection, selectAt(rect.x + rect.width / 2, rect.y + rect.height / 2, true));
+  }
+
   function ready(id: number) {
     return requestId === id && !!panel?.visible() && !!owner?.isConnected && eligible(owner) && check(owner) &&
-      document.visibilityState === 'visible' && cleanSelection();
+      document.visibilityState === 'visible' && cleanSelection() && !!source && unchanged(source);
   }
 
   function confirm(id: number) {
-    if (pendingHold === id && down && !validHold(down)) return false;
+    if (pendingDetail === id && down?.hold && !validHold(down)) return false;
     // A second view of the same in-flight request has a new display ID.
     if (wordClick?.lookup.id === id) return ready(requestId);
     if (reusable?.id !== id) return ready(id);
@@ -136,8 +146,7 @@ function install() {
     if (selected && !selected.isCollapsed &&
         (selected.toString().trim() !== highlight.toString() ||
          !selected.getRangeAt(0).isPointInRange(range.startContainer, range.startOffset))) return false;
-    const rect = range.getBoundingClientRect();
-    return sameWord(selection, selectAt(rect.x + rect.width / 2, rect.y + rect.height / 2, false));
+    return unchanged(selection);
   }
 
   function pointer(event: PointerEvent) {
@@ -224,6 +233,7 @@ function install() {
     const { result } = selection;
     if (result === 'ignore') return;
     owner = target;
+    source = selection;
     const settings = (library = false) => {
       if (check(owner)) void chrome.runtime.sendMessage({ type: 'options', token, library }).catch(stop);
     };
@@ -249,7 +259,7 @@ function install() {
         const hold = down?.hold;
         if (hold && reply) {
           hold.reply = reply;
-          hold.hint('answer' in reply ? '✓ ' + (english ? t.releaseResult : t.releaseTranslation) : undefined);
+          hold.hint('answer' in reply ? '✓ ' + (english ? t.releaseResult : t.releaseTranslation) : '⚠ ' + t.releaseResult);
           return;
         }
         panel!.render(action, reply);
@@ -259,10 +269,8 @@ function install() {
       const initialWord = action === 'word' && clickedAt !== undefined;
       const reuse = initialWord && reusable && sameWord(reusable.selection, selection) ? reusable : undefined;
       if (action === 'word') reusable = undefined;
-      if (down?.hold) {
-        pendingHold = id;
-        down.hold.hint(english ? t.rephrasing : t.translating);
-      }
+      if (action !== 'word' && typeof result !== 'string') pendingDetail = id;
+      down?.hold?.hint(english ? t.rephrasing : t.translating);
       const response = reuse?.reply ?? (typeof result === 'string'
         ? Promise.resolve<Result>({ error: result }) : send(action, id));
       if (initialWord) {
@@ -273,7 +281,7 @@ function install() {
       }
 
       const reply = await response;
-      if (pendingHold === id) pendingHold = undefined;
+      if (pendingDetail === id) pendingDetail = undefined;
       if ('error' in reply) {
         if (reusable?.reply === response) reusable = undefined;
         if (wordClick?.lookup.reply === response) wordClick = undefined;
@@ -287,7 +295,7 @@ function install() {
       else render(reply);
     };
     const bookmark = async (snapshot: Snapshot): Promise<SaveResult | false> => {
-      if (typeof result === 'string' || !check(owner)) return false;
+      if (typeof result === 'string' || !check(owner) || !unchanged(selection)) return false;
       const reply = await chrome.runtime.sendMessage({
         type: 'bookmark', token, target: { ...result, previous: [] }, snapshot,
       });

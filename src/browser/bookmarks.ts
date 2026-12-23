@@ -24,28 +24,24 @@ async function unseal(key: CryptoKey, item: Sealed): Promise<Bookmark> {
 }
 
 async function initialize() {
-  let key: CryptoKey | undefined = await access('keys', 'readonly', store => store.get('library'));
+  const existingKey: CryptoKey | undefined = await access('keys', 'readonly', store => store.get('library'));
+  if (existingKey) return existingKey;
   const rows: Array<Bookmark | Sealed> = await access('bookmarks', 'readonly', store => store.getAll());
-  if (!key) {
-    if (rows.some(row => 'encrypted' in row)) throw new UnreadableLibrary('Missing library key');
-    key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-    await access('keys', 'readwrite', store => store.add(key, 'library'));
-  }
-  // Prepare the entire migration before opening the write transaction. Never replace
-  // changed records, revive deleted ones, or discard entries over the current limit.
+  if (rows.some(row => 'encrypted' in row)) throw new UnreadableLibrary('Missing library key');
+  const key = await crypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   const original = rows.filter((row): row is Bookmark => !('encrypted' in row));
-  if (original.length) {
-    const converted = await Promise.all(original.map(row => seal(key, row)));
-    await transaction('bookmarks', 'readwrite', store => {
-      for (const [i, row] of original.entries()) {
-        const existing = store.get(row.id);
-        existing.onsuccess = () => {
-          if (JSON.stringify(existing.result) !== JSON.stringify(row)) store.transaction.abort();
-          else store.put(converted[i], row.id);
-        };
-      }
-    });
-  }
+  const converted = await Promise.all(original.map(row => seal(key, row)));
+  // Commit the new key and all sealed rows together. A failed transaction can be retried.
+  await transaction('bookmarks', 'readwrite', store => {
+    store.transaction.objectStore('keys').add(key, 'library');
+    for (const [i, row] of original.entries()) {
+      const existing = store.get(row.id);
+      existing.onsuccess = () => {
+        if (JSON.stringify(existing.result) !== JSON.stringify(row)) store.transaction.abort();
+        else store.put(converted[i], row.id);
+      };
+    }
+  });
   return key;
 }
 
@@ -67,27 +63,32 @@ export async function addBookmark(item: Bookmark): Promise<SaveResult> {
   return result;
 }
 
-export async function allBookmarks(): Promise<Bookmark[]> {
-  const key = await prepareBookmarks();
-  const rows: Sealed[] = await access('bookmarks', 'readonly', store => store.getAll());
-  try {
-    const items = await Promise.all(rows.map(row => unseal(key, row)));
-    return items.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
-  } catch {
-    ready = undefined;
-    throw new UnreadableLibrary('Cannot decrypt bookmarks');
-  }
+export function bookmarkIds(): Promise<string[]> {
+  return access('bookmarks', 'readonly', store => store.getAllKeys()).then(ids => ids.map(String));
 }
 
-// Only decryption failures qualify for recovery. A temporary database error
-// should never suggest erasing a library.
-export async function readLibrary() {
-  try {
-    return await allBookmarks();
-  } catch (error) {
+export async function readLibrary(ids: string[]) {
+  const key = await prepareBookmarks().catch(error => {
     if (!(error instanceof UnreadableLibrary)) throw error;
-    return { unreadableIds: await access('bookmarks', 'readonly', store => store.getAllKeys()) };
-  }
+    return null;
+  });
+  const reads: IDBRequest<Sealed | undefined>[] = [];
+  await transaction('bookmarks', 'readonly', store => {
+    for (const id of ids) reads.push(store.get(id));
+  });
+  const items: Bookmark[] = [];
+  const unreadableIds: string[] = [];
+  await Promise.all(reads.map(async (read, i) => {
+    const row = read.result;
+    if (!row) return; // Deleted in another tab since the ID snapshot.
+    try {
+      if (!key || row.id !== ids[i]) throw new UnreadableLibrary();
+      items.push(await unseal(key, row));
+    } catch {
+      unreadableIds.push(ids[i]);
+    }
+  }));
+  return { items, unreadableIds };
 }
 
 export async function deleteBookmark(id: string) {

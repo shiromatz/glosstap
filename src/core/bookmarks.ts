@@ -2,6 +2,7 @@ import { languageTag } from '../i18n/languages.ts';
 import { parseAnswer, type Answer } from './reading.ts';
 import { record, validTarget, type Kind } from './text.ts';
 
+export const batchSize = 100;
 export const softLimit = 1000;
 export const hardLimit = 2000;
 export type SaveResult = { saved: boolean; count: number };

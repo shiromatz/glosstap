@@ -1,7 +1,7 @@
 import { storageFailure } from './database.ts';
 import type { Usage } from '../settings/preferences.ts';
 
-export type Page = { documentId: string; token: string };
+export type Page = { documentId: string; connectionId: string; token: string };
 export type Session = {
   pages: Record<number, Page>;
   connected?: boolean;
@@ -31,6 +31,9 @@ export function save(session: Session) {
 }
 
 export function usageFor(state: Session, id: string) {
-  if (state.usage?.id !== id) state.usage = { id, usd: 0, unknown: 0 };
+  if (state.usage?.id !== id) {
+    delete state.connected;
+    state.usage = { id, usd: 0, unknown: 0 };
+  }
   return state.usage;
 }

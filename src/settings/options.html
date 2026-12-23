@@ -20,37 +20,25 @@
   <main>
     <div id="settings">
     <h1 data-t="settings"></h1>
-    <p data-t="intro" class="intro"></p>
+    <div class="intro">
+      <p data-t="intro"></p>
+      <div class="links">
+        <a id="policy" target="_blank" rel="noreferrer"></a>
+        <a id="support" target="_blank" rel="noreferrer"></a>
+      </div>
+    </div>
     <div class="grid">
       <div>
-        <section>
-          <h2 data-t="api"></h2>
-          <dl class="notices">
-            <div><dt data-t="fees"></dt><dd data-t="keyHelp"></dd></div>
-            <div><dt data-t="keyStorage"></dt><dd data-t="privacy"></dd></div>
-            <div><dt data-t="sentText"></dt><dd><span data-t="sharing"></span> <strong data-t="sensitive"></strong></dd></div>
-          </dl>
-          <p class="detail" data-t="holdCost"></p>
-          <p class="detail" data-t="repeat"></p>
-          <p class="detail" data-t="ai"></p>
-          <div class="links">
-            <a id="policy" target="_blank" rel="noreferrer"></a>
-            <a id="support" target="_blank" rel="noreferrer"></a>
-          </div>
-          <div id="migration" hidden>
-            <p data-t="legacyHelp"></p>
-            <label for="legacy" data-t="keepLabel"></label>
-            <select id="legacy"></select>
-            <button id="keep" class="primary" data-t="keep"></button>
-          </div>
-          <div id="registered" class="row" hidden>
-            <strong id="activeKey"></strong>
-            <button id="replace" data-t="replace"></button>
-            <button id="delete" data-t="remove" class="danger"></button>
-          </div>
-          <p id="connection" role="status"></p>
-          <button id="grant" data-t="grant" hidden></button>
-          <form id="editor" autocomplete="off" hidden>
+        <form id="editor" autocomplete="off" hidden>
+          <section>
+            <h2 data-t="api"></h2>
+            <div id="registered" class="row" hidden>
+              <strong id="activeKey"></strong>
+              <button type="button" id="replace" data-t="replace"></button>
+              <button type="button" id="delete" data-t="remove" class="danger"></button>
+            </div>
+            <p id="connection" role="status"></p>
+            <button type="button" id="grant" data-t="grant" hidden></button>
             <fieldset id="entry">
               <label for="secret" data-t="keyTitle"></label>
               <input type="password" id="secret" dir="ltr" required spellcheck="false" autocomplete="off" aria-describedby="keyNote">
@@ -61,61 +49,63 @@
               </select>
               <small id="detection" aria-live="polite"></small>
             </fieldset>
-            <div class="links" id="providerLinks"></div>
             <div id="modelForm" hidden>
               <label for="model" data-t="model"></label>
               <input type="text" id="model" dir="ltr" required maxlength="128" spellcheck="false" aria-describedby="modelHelp">
               <small id="modelHelp"></small>
             </div>
-            <div id="terms" hidden>
-              <div id="geminiConditions">
-                <p data-t="geminiUse"></p>
-                <p data-t="geminiBilling"></p>
-                <p data-t="geminiData"></p>
-              </div>
-              <div class="links">
-                <a href="https://aistudio.google.com/docs/terms" target="_blank" rel="noreferrer" data-t="geminiTerms"></a>
-                <a href="https://aistudio.google.com/docs/available-regions" target="_blank" rel="noreferrer" data-t="geminiRegions"></a>
-              </div>
-              <label class="check">
-                <input type="checkbox" id="age" aria-describedby="geminiConditions">
-                <span data-t="gemini"></span>
-              </label>
+            <div class="links" id="providerLinks"></div>
+            <div id="modelActions"></div>
+            <label class="speed" hidden>
+              <span><bdi dir="ltr">Fast <span class="rate">2×</span></bdi><small data-t="fastHint"></small></span>
+              <input id="fast" type="checkbox" role="switch" disabled>
+            </label>
+          </section>
+          <section id="notices">
+            <h2 data-t="notice"></h2>
+            <div id="disclosures">
+              <dl class="notices">
+                <div><dt data-t="sentText"></dt><dd><span data-t="sharing"></span> <strong data-t="sensitive"></strong></dd></div>
+                <div><dt data-t="keyStorage"></dt><dd data-t="privacy"></dd></div>
+                <div><dt data-t="fees"></dt><dd><span data-t="keyHelp"></span> <span data-t="holdCost"></span></dd></div>
+              </dl>
+              <p class="detail" data-t="ai"></p>
             </div>
-            <div class="row">
+            <div class="row" id="actions">
               <button id="accept" type="button" class="primary" hidden data-t="agree"></button>
-              <button type="submit" id="apply" class="primary" disabled></button>
+              <button type="button" id="apply" class="primary" disabled></button>
               <button type="button" id="cancel" data-t="cancel" hidden></button>
               <button type="button" id="resetModel" data-t="resetModel" hidden></button>
             </div>
-          </form>
-          <label class="speed" hidden>
-            <span><bdi dir="ltr">Fast <span class="rate">2×</span></bdi><small data-t="fastHint"></small></span>
-            <input id="fast" type="checkbox" role="switch" disabled>
-          </label>
-        </section>
+          </section>
+        </form>
         <section>
           <h2 data-t="reading"></h2>
           <label for="language" data-t="languageLabel"></label>
           <select id="language" disabled></select>
+        </section>
+        <section id="review" hidden>
+          <details id="reviewNotices">
+            <summary data-t="notice"></summary>
+          </details>
         </section>
       </div>
       <div>
         <section class="instructions">
           <h2 data-t="how"></h2>
           <ol>
-            <li data-t="registerStep"></li>
             <li><span data-t="activate"></span><small data-t="reactivate"></small></li>
             <li data-t="lookupStep"></li>
+            <li><span id="sentence"></span><small data-t="holdStep"></small></li>
           </ol>
           <dl class="shortcuts">
-            <div><dt><kbd data-t="hold"></kbd></dt><dd id="sentence"></dd></div>
+            <div><dt data-t="translated"></dt><dd><span class="arrow" aria-hidden="true">→</span> <kbd data-t="explain"></kbd></dd></div>
             <div><dt><kbd dir="ltr">Esc</kbd> <span data-t="otherClose"></span></dt><dd data-t="dismiss"></dd></div>
           </dl>
         </section>
-        <section>
+        <section id="billingCard" hidden>
           <h2 data-t="session"></h2>
-          <div id="figures" hidden>
+          <div id="figures">
           <p><strong id="billingProvider" dir="ltr"></strong> · <span id="estimate"></span></p>
           <output id="cost">—</output>
           <p id="prior" hidden></p>
@@ -142,6 +132,7 @@
         <button id="md" disabled>Markdown</button>
         <button id="clear" class="danger" data-t="clear" disabled></button>
       </div>
+      <p id="partial" role="alert" hidden></p>
       <p id="limit" role="status" hidden></p>
       <div id="items"></div>
     </div>

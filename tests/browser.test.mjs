@@ -61,6 +61,11 @@ function harness() {
     };
     original(callback);
   };
+  const listen = chrome.permissions.onRemoved.addListener.bind(chrome.permissions.onRemoved);
+  chrome.permissions.onRemoved.addListener = handler => {
+    self.revoke = () => { self.allowed.clear(); handler({ origins: ['https://api.openai.com/*'] }); };
+    listen(handler);
+  };
   chrome.permissions.contains = async ({ origins }) => self.allowed.has(origins[0]);
   chrome.permissions.remove = async ({ origins }) => self.allowed.delete(origins[0]);
   self.fetch = async (url, init) => {
@@ -110,9 +115,15 @@ async function launch(t, dir, locale, capture = false) {
   await context.route(/^https?:/, route => route.request().url().startsWith('http://127.0.0.1/')
     ? route.fulfill({ contentType: 'text/html', body: example }) : route.abort());
   const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
-  const settings = await context.newPage();
-  if (capture) await settings.addInitScript(lang => { chrome.i18n.getUILanguage = () => lang; }, locale);
-  await settings.goto(new URL('options.html', worker.url()).href);
+  const url = new URL('options.html', worker.url()).href;
+  // Exercise the actual install flow. Opening a second options tab can race Chrome.
+  await waitFor(() => context.pages().some(page => page.url() === url));
+  const settings = context.pages().find(page => page.url() === url);
+  await settings.waitForLoadState();
+  if (capture) {
+    await settings.addInitScript(lang => { chrome.i18n.getUILanguage = () => lang; }, locale);
+    await settings.reload();
+  }
   await settings.locator('#secret').waitFor();
   return { context, worker, settings };
 }
@@ -121,14 +132,19 @@ test('production extension opens in a fresh profile with no provider grant', asy
   const { settings, worker } = await launch(t, source, 'en-US');
   assert.deepEqual((await worker.evaluate(() => chrome.permissions.getAll())).origins, []);
   assert(await settings.locator('#policy').isVisible());
-  await settings.locator('#secret').fill('AIzaEXAMPLE');
-  assert(await settings.locator('#terms').isVisible());
-  assert(await settings.locator('#apply').isDisabled());
-  await settings.locator('#age').check();
+  assert.equal(await settings.locator('#provider option').count(), 3);
+  assert(await settings.locator('#notices #apply').isVisible());
+  assert(!await settings.locator('#figures').isVisible());
+  for (const value of ['foreign-EXAMPLE', 'sk-ant-admin01-EXAMPLE']) {
+    await settings.locator('#secret').fill(value);
+    assert(await settings.locator('#apply').isDisabled());
+    assert(await settings.locator('#detection').textContent());
+  }
+  await settings.locator('#secret').fill('sk-ant-api03-EXAMPLE');
+  assert.equal(await settings.locator('#provider').inputValue(), 'anthropic');
   assert(await settings.locator('#apply').isEnabled());
-  await settings.locator('#secret').fill('sk-ant-admin01-EXAMPLE');
-  await settings.locator('#apply').click();
-  assert(await settings.locator('#status').textContent());
+  await settings.locator('#provider').selectOption('openai');
+  assert(await settings.locator('#apply').isDisabled());
   assert.equal((await worker.evaluate(() => chrome.permissions.getAll())).origins.length, 0);
 });
 
@@ -175,8 +191,7 @@ async function reconsent(t, provider = 'openai', reset = true) {
     self.requests = 0;
     self.fetch = async () => { self.requests++; throw new Error('Unexpected API request'); };
   });
-  await settings.locator('#secret').fill(provider === 'gemini' ? 'AIzaEXAMPLE' : 'sk-proj-EXAMPLE');
-  if (provider === 'gemini') await settings.locator('#age').check();
+  await settings.locator('#secret').fill(provider === 'anthropic' ? 'sk-ant-api03-EXAMPLE' : 'sk-proj-EXAMPLE');
   await settings.locator('#apply').click();
   await settings.locator('#registered').waitFor();
   const original = await credential(settings, reset);
@@ -206,10 +221,9 @@ test('re-consent survives reopening and preserves the existing OpenAI key', asyn
   assert.equal(await worker.evaluate(() => self.requests), 0);
 });
 
-test('Gemini re-consent requires the checkbox and a granted permission', async t => {
-  const { settings, worker, original, accept } = await reconsent(t, 'gemini');
-  assert(await accept.isDisabled());
-  await settings.locator('#age').check();
+test('Anthropic re-consent displays the same disclosures and keeps the key', async t => {
+  const { settings, worker, original, accept } = await reconsent(t, 'anthropic');
+  assert(await settings.locator('#notices #accept').isVisible());
   assert(await accept.isEnabled());
   await accept.click();
   await notice(settings, ja.saved);
@@ -324,8 +338,8 @@ async function fixture(t, locale, capture = false) {
   manifest.background.service_worker = 'fixture.js';
   await writeFile(file, JSON.stringify(manifest));
   const imports = await build({ stdin: { contents: `
-    import {addBookmark, clearBookmarks, allBookmarks} from './src/browser/bookmarks.ts';
-    self.library = {addBookmark, clearBookmarks, allBookmarks};
+    import {addBookmark, clearBookmarks, bookmarkIds} from './src/browser/bookmarks.ts';
+    self.library = {addBookmark, clearBookmarks, bookmarkIds};
   `, resolveDir: process.cwd() }, bundle: true, write: false });
   const language = capture ? 'chrome.i18n.getUILanguage = () => ' + JSON.stringify(locale) + ';\n' : '';
   await writeFile(join(dir, 'fixture.js'), language + '(' + harness.toString() + ')();\n' +
@@ -524,7 +538,7 @@ test('hold keeps errors out of the success hint and dismisses a completed hint o
   await waitFor(() => visible('Rephrasing…'));
   await waitFor(() => worker.evaluate(() => self.calls.length === 2));
   await worker.evaluate(() => self.respond());
-  await waitFor(async () => !await visible('Rephrasing…'));
+  await waitFor(() => visible('⚠ Release to see result'));
   assert(!await visible('✓ Release to see result'));
   assert(!await visible('GlossTap'));
   await page.mouse.up();
@@ -613,12 +627,12 @@ test('encrypted library, concurrent hard limit, stale confirmation and bulk dele
     await button('Bookmark');
     await waitFor(() => visible('✓ Saved'));
     assert.equal(await visible('View and export'), count > 1000);
-    assert.equal(await worker.evaluate(async () => (await self.library.allBookmarks()).length), count);
+    assert.equal(await worker.evaluate(async () => (await self.library.bookmarkIds()).length), count);
     await page.keyboard.press('Escape');
   }
   const result = await worker.evaluate(async () => {
     await self.fill(998);
-    const ids = (await self.library.allBookmarks()).map(row => row.id);
+    const ids = await self.library.bookmarkIds();
     const pair = await Promise.all([self.addSample(), self.addSample()]);
     const stale = await self.library.clearBookmarks(ids);
     const raw = await new Promise(resolve => {
@@ -670,8 +684,8 @@ test('legacy plaintext is sealed without losing the original entry', async t => 
   const page = await context.newPage();
   await page.goto('http://127.0.0.1/migration');
   const { outputFiles } = await build({ stdin: { contents: `
-    import {allBookmarks, readLibrary, clearBookmarks, addBookmark} from './src/browser/bookmarks.ts';
-    globalThis.storageTest = {allBookmarks, readLibrary, clearBookmarks, addBookmark};
+    import {bookmarkIds, readLibrary, clearBookmarks, addBookmark} from './src/browser/bookmarks.ts';
+    globalThis.storageTest = {bookmarkIds, readLibrary, clearBookmarks, addBookmark};
   `, resolveDir: process.cwd() }, bundle: true, write: false });
   await page.addScriptTag({ content: outputFiles[0].text });
   const result = await page.evaluate(async () => {
@@ -682,7 +696,17 @@ test('legacy plaintext is sealed without losing the original entry', async t => 
       open.onerror = () => reject(open.error);
       open.onsuccess = () => { open.result.close(); resolve(); };
     });
-    const plain = await self.storageTest.allBookmarks();
+    const put = IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put = function (...args) {
+      const request = put.apply(this, args);
+      if (this.name === 'bookmarks') {
+        IDBObjectStore.prototype.put = put;
+        this.transaction.abort();
+      }
+      return request;
+    };
+    const interrupted = await self.storageTest.readLibrary([old.id]).then(() => false, () => true);
+    const plain = (await self.storageTest.readLibrary(await self.storageTest.bookmarkIds())).items;
     const sealed = await new Promise(resolve => {
       const open = indexedDB.open('glosstap-bookmarks');
       open.onsuccess = () => {
@@ -695,14 +719,15 @@ test('legacy plaintext is sealed without losing the original entry', async t => 
         };
       };
     });
-    const missing = await self.storageTest.readLibrary();
+    const missing = await self.storageTest.readLibrary([old.id]);
     const cleared = await self.storageTest.clearBookmarks(missing.unreadableIds);
     const saved = await self.storageTest.addBookmark(old);
-    return { plain, old, sealed, missing, cleared, saved };
+    return { plain, old, sealed, interrupted, missing, cleared, saved };
   });
   assert.deepEqual(result.plain, [result.old]);
+  assert(result.interrupted);
   assert(result.sealed);
-  assert.deepEqual(result.missing, { unreadableIds: [result.old.id] });
+  assert.deepEqual(result.missing, { items: [], unreadableIds: [result.old.id] });
   assert(result.cleared);
   assert.deepEqual(result.saved, { saved: true, count: 1 });
 });
@@ -721,12 +746,131 @@ test('replacing a provider stops active pages, releases previous grant and keeps
   await settings.locator('#registered').waitFor();
   const state = await worker.evaluate(async () => ({
     permissions: [...self.allowed], session: (await chrome.storage.session.get('session')).session,
-    library: (await self.library.allBookmarks()).length,
+    library: (await self.library.bookmarkIds()).length,
   }));
   assert.deepEqual(state.permissions, ['https://api.anthropic.com/*']);
   assert.deepEqual(state.session.pages, {});
   assert.equal(state.library, 1);
   assert(!state.session.connected);
+});
+
+test('closing a pending sentence or grammar panel frees the next word lookup', async t => {
+  const { worker, page, visible, button } = await fixture(t, 'en-US');
+  const word = async () => {
+    await page.locator('#second').click();
+    await waitFor(() => visible('land beside a river'));
+  };
+  await word();
+  for (const grammar of [false, true]) {
+    if (grammar) {
+      await button('Rephrase in plain English');
+      await waitFor(() => visible('Explain grammar'));
+    }
+    const calls = await worker.evaluate(() => { self.delay = null; return self.calls.length; });
+    await button(grammar ? 'Explain grammar' : 'Rephrase in plain English');
+    await waitFor(() => worker.evaluate(n => self.calls.length === n + 1, calls));
+    await page.keyboard.press('Escape');
+    await waitFor(() => worker.evaluate(n => self.aborts === n, grammar ? 2 : 1));
+    await worker.evaluate(() => { self.delay = 1; });
+    await word();
+  }
+});
+
+test('permission removal aborts a pending request and deactivates the page', async t => {
+  const { worker, page } = await fixture(t, 'en-US');
+  await worker.evaluate(() => { self.delay = null; });
+  await page.locator('#first').click();
+  await waitFor(() => worker.evaluate(() => self.calls.length === 1));
+  await worker.evaluate(() => self.revoke());
+  await waitFor(() => worker.evaluate(async () => self.aborts === 1 &&
+    !Object.keys((await chrome.storage.session.get('session')).session.pages).length));
+  await page.locator('#second').click();
+  await page.waitForTimeout(350);
+  assert.equal(await worker.evaluate(() => self.calls.length), 1);
+});
+
+test('a sentence changed in place before preflight is never sent', async t => {
+  const { worker, page } = await fixture(t, 'en-US');
+  await worker.evaluate(() => {
+    const send = chrome.tabs.sendMessage.bind(chrome.tabs);
+    chrome.tabs.sendMessage = async (...args) => {
+      if (args[1].type === 'confirm') await new Promise(resolve => { self.resume = resolve; });
+      return send(...args);
+    };
+  });
+  await page.locator('#second').click();
+  await waitFor(() => worker.evaluate(() => !!self.resume));
+  await page.locator('#first').evaluate(el => { el.nextSibling.textContent = ', Maya walked to the river and sat on its '; });
+  await worker.evaluate(() => self.resume());
+  await page.waitForTimeout(450);
+  assert.equal(await worker.evaluate(() => self.calls.length), 0);
+});
+
+test('a failed panel reset cannot authorize a previous document with a new key', async t => {
+  const { worker, page, settings } = await fixture(t, 'en-US');
+  await settings.bringToFront();
+  await settings.locator('#replace').click();
+  await settings.locator('#secret').fill('sk-proj-REPLACEMENT');
+  await worker.evaluate(() => {
+    const set = chrome.storage.session.set.bind(chrome.storage.session);
+    chrome.storage.session.set = async (...args) => {
+      chrome.storage.session.set = set;
+      throw new Error('Storage failure');
+    };
+  });
+  await settings.locator('#apply').click();
+  await settings.locator('#status.warning').waitFor();
+  await page.bringToFront();
+  await page.locator('#first').click();
+  await waitFor(() => worker.evaluate(async () =>
+    !Object.keys((await chrome.storage.session.get('session')).session.pages).length));
+  assert.equal(await worker.evaluate(() => self.calls.length), 0);
+});
+
+test('a stale settings tab cannot replace another tab’s newly saved key', async t => {
+  const { context, settings, worker } = await fixture(t, 'en-US');
+  const other = await context.newPage();
+  await other.goto(settings.url());
+  await other.locator('#replace').click();
+  await other.locator('#secret').fill('sk-proj-OLDER');
+  await settings.bringToFront();
+  await settings.locator('#replace').click();
+  await settings.locator('#secret').fill('sk-proj-NEWER');
+  await settings.locator('#apply').click();
+  await settings.locator('#registered').waitFor();
+  const saved = await credential(settings);
+  await other.bringToFront();
+  await other.locator('#registered').waitFor();
+  assert.equal(await other.locator('#secret').inputValue(), '');
+  assert.deepEqual(await credential(other), saved);
+  assert.equal(await worker.evaluate(() => self.calls.length), 0);
+});
+
+test('partial bookmark export requires confirmation and leaves damaged rows intact', async t => {
+  const { settings, worker, page, visible, button } = await fixture(t, 'en-US');
+  await page.locator('#second').click();
+  await waitFor(() => visible('Bookmark'));
+  await button('Bookmark');
+  await waitFor(() => visible('✓ Saved'));
+  await worker.evaluate(() => new Promise(resolve => {
+    const r = indexedDB.open('glosstap-bookmarks');
+    r.onsuccess = () => {
+      const tx = r.result.transaction('bookmarks', 'readwrite');
+      const id = crypto.randomUUID();
+      tx.objectStore('bookmarks').add({ id, encrypted: new ArrayBuffer(0) }, id);
+      tx.oncomplete = () => { r.result.close(); resolve(); };
+    };
+  }));
+  await settings.bringToFront();
+  await settings.locator('#showBookmarks').click();
+  await settings.locator('#partial').waitFor();
+  assert.equal(await settings.locator('#items details').count(), 1);
+  const download = settings.waitForEvent('download');
+  settings.once('dialog', d => d.accept());
+  await settings.locator('#csv').click();
+  const csv = await readFile(await (await download).path(), 'utf8');
+  assert.equal(csv.trimEnd().split('\n').length, 2);
+  assert.equal(await worker.evaluate(async () => (await self.library.bookmarkIds()).length), 2);
 });
 
 if (screenshots) for (const locale of ['en-US', 'ja']) {
@@ -763,8 +907,8 @@ if (screenshots) for (const locale of ['en-US', 'ja']) {
     await settings.locator('#status:empty').waitFor({ state: 'attached' });
     await capture(settings, '04-settings');
     await settings.locator('#showBookmarks').click();
-    await settings.locator('details').first().waitFor();
-    await settings.locator('details').first().locator('summary').click();
+    await settings.locator('#items details').first().waitFor();
+    await settings.locator('#items details').first().locator('summary').click();
     await capture(settings, '05-bookmarks');
   });
 }
