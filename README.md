@@ -40,9 +40,17 @@ The word you clicked stays highlighted while the panel is open. For a sentence, 
 
 If the sentence fills the screen, the panel may cover part of it. You can still read the full original in the panel and scroll there without moving the article.
 
-A long click sends just the sentence request when you release the button. Moving the pointer more than three pixels while pressing, dragging, selecting text or holding Shift cancels the gesture. A short click waits about half a second to allow for a double-click. It skips common words such as *the* and *is*. Long clicks work on those words too.
+A short click starts the lookup immediately. If the answer is ready within 300 ms, the panel opens at 300 ms. Between 300 and 500 ms, it opens as soon as the answer arrives. If you’re still waiting at 500 ms, the panel shows a spinner until the answer arrives.
 
-GlossTap does not cache or reuse results. Looking up the same text again, translating it, requesting a grammar explanation and retrying are separate API requests. Even closing the panel cannot undo a charge for a request already sent.
+If you click a different word before the panel opens, GlossTap switches to that word immediately. Your provider may charge for both requests if both were sent.
+
+Double-click a word to select it as usual. If you press the mouse button again on the same word within 500 ms, the panel stays hidden or closes. Your provider may charge for the first click.
+
+A long click sends just the sentence request when you release the button. Moving the pointer more than three pixels while pressing, dragging, selecting text or holding Shift cancels the gesture. Common words such as *the* and *is* only respond to a long click.
+
+After a double-click, GlossTap keeps just that word’s lookup in memory until your next word lookup. Click the same occurrence again to use its answer or wait for the request already in progress. The sentence, preceding context, answer language, provider key and model must still match. The result is reused once. Errors are never saved. A different word lookup, leaving the page or turning GlossTap off clears the saved lookup.
+
+Other lookups, sentence translations, grammar explanations and retries each make a new API request. Closing the panel cannot undo a charge for a request already sent.
 
 ## API providers, models and costs
 

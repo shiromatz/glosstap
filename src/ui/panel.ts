@@ -51,6 +51,9 @@ p + p { margin-top: 7px; }
 .phrase + p { margin-top: 3px; }
 .loading { color: #456860; }
 .loading::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-inline-end: 9px; border-radius: 50%; background: #259369; }
+.spinner::before { width: 12px; height: 12px; vertical-align: -2px; background: none; border: 2px solid #b8dfd1; border-top-color: #126452; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .spinner::before { animation: none; } }
 .warning { color: #905218; font-size: 14px; }
 `;
 
@@ -119,6 +122,7 @@ export class Panel {
   private translation?: { answer: Answer; language: string };
   private abort = new AbortController();
   private frame = 0;
+  private mounted = false;
   private dismiss: () => void;
 
   constructor(t: Messages, locale: Locale, selection: ArticleSelection,
@@ -152,8 +156,13 @@ export class Panel {
     this.body.tabIndex = 0;
     this.section.append(header, this.body);
     shadow.append(this.section);
-    document.documentElement.append(host);
+  }
+
+  private mount() {
+    this.mounted = true;
+    document.documentElement.append(this.host);
     const signal = this.abort.signal;
+    const { selection } = this;
     if (selection.highlight) highlightWord(selection.highlight, signal);
     window.addEventListener('scroll', this.reposition, { capture: true, passive: true, signal });
     window.addEventListener('resize', this.reposition, { signal });
@@ -166,13 +175,13 @@ export class Panel {
 
   visible() {
     const { range } = this.selection;
-    if (!this.host.isConnected || !range.startContainer.isConnected) return false;
+    if ((this.mounted && !this.host.isConnected) || !range.startContainer.isConnected) return false;
     const rect = range.getBoundingClientRect();
     return rect.width > 0 && rect.bottom > 0 && rect.top < innerHeight && rect.right > 0 && rect.left < innerWidth;
   }
 
   reposition = () => {
-    if (this.frame || this.abort.signal.aborted) return;
+    if (!this.mounted || this.frame || this.abort.signal.aborted) return;
     this.frame = requestAnimationFrame(() => {
       this.frame = 0;
       if (this.visible()) this.move();
@@ -251,6 +260,7 @@ export class Panel {
   }
 
   render(kind: Kind, result?: Result) {
+    if (!this.mounted) this.mount();
     const t = this.t;
     const target = this.selection.result;
     this.mode = kind;
@@ -270,7 +280,7 @@ export class Panel {
       output.append(line(t.grammar, 'rule label'));
       this.body.append(output);
     }
-    if (!result) output.append(line(t.loading, 'loading'));
+    if (!result) output.append(line(t.loading, kind === 'word' ? 'loading spinner' : 'loading'));
     else if ('error' in result) {
       output.append(line(t[result.error], 'warning'));
       if (['busy', 'unknown', 'invalid', 'rate', 'fastUnavailable', 'billing', 'access', 'rejected'].includes(result.error)) {
