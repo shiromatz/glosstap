@@ -1,6 +1,6 @@
 {
   "enable": "Activar GlossTap en esta página",
-  "description": "Lee en inglés. Clic para una palabra, pulsación larga para la frase. Requiere clave API de OpenAI o Anthropic. Posibles cargos.",
+  "description": "Haz clic en una palabra en inglés o mantén pulsado para traducir la frase. Clave API de OpenAI o Anthropic. Posibles cargos.",
   "settings": "Configuración",
   "disable": "Desactivar GlossTap en esta página",
   "unsupported": "GlossTap no puede leer esta página. Prueba con un artículo web convencional.",

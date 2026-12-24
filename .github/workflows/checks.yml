@@ -1,0 +1,41 @@
+name: GlossTap checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        chrome: ['128.0.6613.137', '159.0.8154.6']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm test
+      - run: npm run package
+      - name: Install Chrome for Testing
+        env:
+          VERSION: ${{ matrix.chrome }}
+        run: |
+          ./node_modules/.bin/playwright-core install-deps chromium
+          curl -fsSL --retry 3 "https://storage.googleapis.com/chrome-for-testing-public/$VERSION/linux64/chrome-linux64.zip" -o "$RUNNER_TEMP/chrome.zip"
+          unzip -q "$RUNNER_TEMP/chrome.zip" -d "$RUNNER_TEMP"
+          echo "CHROME_PATH=$RUNNER_TEMP/chrome-linux64/chrome" >> "$GITHUB_ENV"
+      - name: Test extracted ZIP with simulated providers
+        env:
+          GLOSSTAP_TEST_PACKAGE: '1'
+        run: npm run test:browser

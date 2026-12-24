@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="guide.css">
 </head>
 <body>
-  <nav><a class="brand" href="https://shiromatz.github.io/glosstap/">GlossTap</a> <a href="support.ja.html">日本語</a></nav>
+  <nav><a class="brand" href="https://shiromatz.com/glosstap/">GlossTap</a> <a href="support.ja.html">日本語</a></nav>
   <main>
     <h1>Setup and help</h1>
     <p>GlossTap is for people managing their own API accounts on desktop Chrome 128 or later. AI answers can be wrong. Check important interpretations against the original. See the <a href="privacy.html">privacy policy</a>.</p>
@@ -18,12 +18,13 @@
     <li>OpenAI · <a href="https://platform.openai.com/api-keys">Keys and revocation</a> · <a href="https://platform.openai.com/usage">Usage</a> · <a href="https://help.openai.com/en/articles/5112595-best-practices-for-api-key-safety">Key safety</a></li>
     <li>Anthropic · <a href="https://platform.claude.com/settings/keys">Keys and revocation</a> · <a href="https://platform.claude.com/settings/usage">Usage</a> · <a href="https://platform.claude.com/docs/en/manage-claude/authentication">Browser restrictions</a></li>
     </ul>
+    <p>Anthropic blocks browser requests for workspaces with Legacy ZDR or HIPAA readiness, even with a valid key. Check with your organization’s administrator.</p>
     <p>API providers advise keeping keys out of browsers. GlossTap uses your key directly in Chrome. Use a device you trust and check that your provider allows this. Avoid confidential material.</p>
     <h2>Read an article</h2>
     <p>Settings opens on first installation. Pin GlossTap, then paste the key in Settings. Review the provider, model, data use and charges. Choose <strong>Agree and save key</strong>, then allow access to that provider when Chrome asks. Saving makes no API request. Click the toolbar icon on an English article to turn it on for that document. Re-enable after changing pages or keys.</p>
     <p>Click a word for its meaning. For the whole sentence, hold the left mouse button on a word, even a common word such as “the”. The request starts when you see <strong>Translating sentence…</strong> or <strong>Rephrasing…</strong>. Release the button to open the panel. If you keep holding, a check mark appears when the answer is ready.</p>
     <p>Press Esc to cancel a hold. Your provider may charge you if the request has already started. Choose <strong>Explain grammar</strong> for more help. Tab enters the panel and Esc closes it. Double-clicks and retries can cost money. </p>
-    <p>In the <a href="https://shiromatz.github.io/glosstap/sample.html">practice article</a>, click the first <em>bank</em>, press Esc to close the panel and click the second <em>bank</em>. After a double-click you can click the same occurrence again to reuse one lookup. With English as the answer language, sentence help gives a plain-English paraphrase.</p>
+    <p>In the <a href="https://shiromatz.com/glosstap/sample.html">practice article</a>, click the first <em>bank</em>, press Esc to close the panel and click the second <em>bank</em>. After a double-click you can click the same occurrence again to reuse one lookup. With English as the answer language, sentence help gives a plain-English paraphrase.</p>
     <h2>Costs and bookmarks</h2>
     <p>The default models are gpt-6-luna for OpenAI and claude-haiku-5-5 for Anthropic. As of December 2026, Fast is available only for the default OpenAI model at twice the standard rate. Changing models turns Fast off. Estimates exclude other models and requests with unknown costs. Totals reset when Chrome restarts. Actual charges may be higher. Check your provider for actual charges.</p>
     <p>Use Bookmark in the panel to save the sentence and answer. If some entries cannot be read, review the count and confirm to export only the readable entries. Deleting all also removes unreadable entries.</p>
