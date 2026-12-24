@@ -104,3 +104,5 @@ Use normal HTTP or HTTPS articles with visible English paragraphs, headings or l
 ## Development and release
 
 Run `npm test` for the core tests. After building, set `CHROME_PATH` to a Chrome for Testing executable and run `npm run test:browser`. Set `GLOSSTAP_TEST_DIR` to a disposable directory for test profiles. Browser tests simulate provider replies and never use a real key. Run `npm run package` for a new ZIP built from the package version and bundled files. Set `GLOSSTAP_TEST_PACKAGE=1` for `npm run test:browser` to test the extracted ZIP. Set `GLOSSTAP_SCREENSHOTS=1` to also capture the English and Japanese listings. See [release notes](CHANGELOG.md), [security reporting](SECURITY.md) and the [store submission draft](docs/store.md).
+
+Preview the API checks with `npm run test:api -- all` (no network requests). For a paid run, set OPENAI_API_KEY or ANTHROPIC_API_KEY locally and run `npm run test:api -- openai --live` or `npm run test:api -- anthropic --live`. Each sends up to three requests without retries. See the [release checklist in Japanese](docs/preflight.ja.md).

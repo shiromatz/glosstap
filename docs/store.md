@@ -4,7 +4,9 @@
 
 **GlossTap – English Reading Assistant**
 
-Click an English word to see its meaning in context, including common expressions. Hold the left mouse button on a word until a hint appears, then release to see the sentence translated or rephrased in plain English. Ask for a grammar explanation. Choose from 40 answer languages and bookmark answers for review.
+Does “bank” mean a financial institution or the edge of a river? Click a word in an English article to see what it means in that sentence, including when it forms part of a phrase.
+
+For the whole sentence, hold the left mouse button on a word until a hint appears, then release. Choose from 40 answer languages, including plain English for a simpler version. Open a grammar explanation or bookmark the answer for later.
 
 GlossTap is free. You need your own API key from OpenAI or Anthropic. Your provider may charge for each request. AI can make mistakes.
 
@@ -42,7 +44,7 @@ The [public examples](https://shiromatz.com/glosstap/) show prepared answers wit
 
 ## Release preparation
 
-- Run the [development commands](../README.md#development-and-release). Inspect the generated ZIP and load its extracted contents into a fresh Chrome for Testing profile. Use the five 1280 × 800 screenshots in `output/playwright/en` or `output/playwright/ja` as candidates. The screenshots show original sample prose and simulated replies. Generate them with `GLOSSTAP_SCREENSHOTS=1` and the browser tests. The separate `promo.png` is the 440 × 280 promotional tile. Recheck real provider behavior before submission.
+- Run the [development commands](../README.md#development-and-release). Inspect the generated ZIP and load its extracted contents into a fresh Chrome for Testing profile. Use the five 1280 × 800 screenshots in `output/playwright/en` or `output/playwright/ja` as candidates. The screenshots show original sample prose and simulated replies. Generate them with `GLOSSTAP_SCREENSHOTS=1` and the browser tests. The separate `output/playwright/promo.png` is the 440 × 280 promotional tile. Recheck real provider behavior before submission.
 - Confirm BYOK and browser permissions with the providers. Test both OpenAI and Anthropic using a dedicated, restricted key and approved budget. Compare word, sentence, grammar, OpenAI Fast, cost and cancellation behavior with provider records.
 - Check current Chrome and the minimum supported version, Windows and macOS, zoom, keyboard use, right-to-left languages, sleep and restart, permission denial and updates. Review language quality with fluent readers.
 - Developer registration is complete. Verify the published URLs without signing in, the contact channel, two-step verification, trader declaration, regions, content rating and the privacy answers in the dashboard. Submit only with explicit authorization.

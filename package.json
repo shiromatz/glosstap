@@ -9,8 +9,9 @@
   "scripts": {
     "build": "tsc --noEmit && node build.mjs",
     "package": "npm run build -- --zip",
-    "test": "node --test tests/core.test.mjs",
-    "test:browser": "node --test tests/browser.test.mjs"
+    "test": "node --test tests/core.test.mjs tests/api.test.mjs",
+    "test:browser": "node --test tests/browser.test.mjs",
+    "test:api": "node scripts/check-api.mjs"
   },
   "devDependencies": {
     "@types/chrome": "0.3.10",
