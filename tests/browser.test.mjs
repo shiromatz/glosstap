@@ -912,3 +912,25 @@ if (screenshots) for (const locale of ['en-US', 'ja']) {
     await capture(settings, '05-bookmarks');
   });
 }
+
+if (screenshots) test('small promotional tile', async t => {
+  const browser = await chromium.launch({ executablePath: browserPath });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 440, height: 280 } });
+  const icon = await readFile('manifests/chrome/store128.png');
+  await page.setContent(`
+    <style>
+      body { margin:0; background:#103f36; color:#fff; font:700 34px system-ui; }
+      header { display:flex; align-items:center; margin:24px 32px 16px; letter-spacing:-1.4px; }
+      img { width:62px; margin-right:6px; }
+      article { margin:0 32px; background:#faf9f4; border-radius:14px; padding:22px 10px;
+        text-align:center; font:26px Georgia,serif; color:#133e35; box-shadow:0 6px #85dbc0; }
+      mark { background:#ffda92; color:inherit; padding:1px 3px; border-radius:4px; }
+      aside { margin:16px auto 0; width:fit-content; background:#deefe8; border-radius:8px;
+        padding:9px 16px; font:600 17px system-ui; }
+    </style>
+    <header><img src="data:image/png;base64,${icon.toString('base64')}">GlossTap</header>
+    <article>She sat on the river <mark>bank</mark>.<aside>land beside a river</aside></article>
+  `);
+  await page.screenshot({ path: 'output/playwright/promo.png' });
+});

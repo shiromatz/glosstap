@@ -104,3 +104,5 @@ GlossTap は無料です。**OpenAI または Anthropic の API キーをご用�
 ## 開発とリリース
 
 単体テストは `npm test` で実行します。ビルド後、`CHROME_PATH` に Chrome for Testing の実行ファイルを指定し、`npm run test:browser` を実行します。テスト用プロファイルの一時保存先は `GLOSSTAP_TEST_DIR` で指定できます。ブラウザテストでは疑似応答を利用し、本物のキーを使いません。`npm run package` でパッケージのバージョンと配布対象ファイルから ZIP を生成します。`GLOSSTAP_TEST_PACKAGE=1` を設定して `npm run test:browser` を実行すると、展開した ZIP を検証します。`GLOSSTAP_SCREENSHOTS=1` も設定すると、日英の掲載候補画像を撮影します。[変更履歴](CHANGELOG.ja.md)、[セキュリティ報告](SECURITY.ja.md)、[ストア提出用の草案](docs/store.ja.md)もご覧ください。
+
+実APIの送信計画は `npm run test:api -- all` で確認できます。課金を伴う実行手順と[公開前チェックリスト](docs/preflight.ja.md)をご覧ください。
