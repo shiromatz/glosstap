@@ -121,3 +121,9 @@ output.unpriced { font-size: 22px; color: #885115; }
   .notices div { grid-template-columns: 1fr; gap: 2px; }
   nav button { padding-inline: 9px; }
 }
+
+/* Keep controls visible below the sticky header during keyboard navigation. */
+@media (min-width: 491px) { html { scroll-padding-top: 8rem; } }
+input:not([type=checkbox]), select, button:not(.primary):not(nav button) { border-color: #738b82; }
+#editor [aria-invalid=true] { border: 2px solid #99431f; }
+#detection.warning { display: block; margin-top: 6px; font-weight: 600; }

@@ -1,6 +1,6 @@
 {
   "enable": "GlossTap auf dieser Seite aktivieren",
-  "description": "Englisch lesen. Klick fürs Wort, gedrückt halten für den Satz. Eigener API-Schlüssel (OpenAI/Anthropic) nötig. Kosten möglich.",
+  "description": "Englisches Wort anklicken, für den Satz gedrückt halten. Eigener API-Schlüssel von OpenAI oder Anthropic nötig. Kosten möglich.",
   "settings": "Einstellungen",
   "disable": "GlossTap auf dieser Seite deaktivieren",
   "unsupported": "GlossTap kann diese Seite nicht lesen. Versuche es mit einem normalen Onlineartikel.",

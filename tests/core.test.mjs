@@ -5,7 +5,7 @@ import { validTarget, pick } from '../src/core/text.ts';
 import { apiError, parseAnswer, readingPrompt } from '../src/core/reading.ts';
 import { bookmarkFrom, exportBookmarks } from '../src/core/bookmarks.ts';
 import { payload, responseText, estimate } from '../src/core/provider-api.ts';
-import { choices } from '../src/i18n/languages.ts';
+import { choices, uiLocale } from '../src/i18n/languages.ts';
 import { catalogs } from '../src/i18n/messages.ts';
 import { defaultModels, providers, validModel, validSecret } from '../src/settings/preferences.ts';
 
@@ -107,4 +107,37 @@ test('every UI language has all strings and fits the Chrome summary limit', asyn
   assert.equal(manifest.incognito, 'not_allowed');
   assert(!manifest.host_permissions);
   assert.equal(manifest.optional_host_permissions.length, providers.length);
+});
+
+test('localized onboarding and listing drafts identify both providers', async () => {
+  for (const [tag, pack] of Object.entries(catalogs)) {
+    for (const text of [pack.description, pack.keyNote]) {
+      for (const provider of ['OpenAI', 'Anthropic']) assert(text.includes(provider), tag + ' ' + provider);
+    }
+    for (const text of Object.values(pack)) assert.doesNotMatch(text, /\uFFFD|Gemini/i, tag);
+  }
+  const drafts = (await readFile('docs/listings.md', 'utf8')).split(/^## /m).slice(1);
+  assert.deepEqual(drafts.map(d => uiLocale(d.split(' ')[0])).sort(),
+    choices.filter(tag => !['en', 'ja', 'ur'].includes(tag)).sort());
+  for (const draft of drafts) {
+    assert(draft.includes('OpenAI') && draft.includes('Anthropic'), draft.split('\n')[0]);
+  }
+});
+
+test('site references resolve locally and both homepages have matching social metadata', async () => {
+  const files = await readdir('docs');
+  const root = 'https://shiromatz.com/glosstap/';
+  for (const file of files.filter(name => name.endsWith('.html'))) {
+    const html = await readFile('docs/' + file, 'utf8');
+    for (const [, ref] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+      const url = new URL(ref, root + file);
+      if (url.href.startsWith(root)) assert(files.includes(url.pathname.slice('/glosstap/'.length) || 'index.html'), ref);
+    }
+    if (!file.startsWith('index')) continue;
+    const canonical = root + (file === 'index.html' ? '' : file);
+    assert(html.includes('rel="canonical" href="' + canonical + '"'));
+    assert(html.includes('property="og:url" content="' + canonical + '"'));
+    const image = html.match(/property="og:image" content="([^"]+)"/)?.[1];
+    assert(image?.startsWith(root) && files.includes(image.slice(root.length)));
+  }
 });

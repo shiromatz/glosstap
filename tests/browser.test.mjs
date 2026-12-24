@@ -139,11 +139,14 @@ test('production extension opens in a fresh profile with no provider grant', asy
     await settings.locator('#secret').fill(value);
     assert(await settings.locator('#apply').isDisabled());
     assert(await settings.locator('#detection').textContent());
+    assert.equal(await settings.locator('#secret').getAttribute('aria-invalid'), 'true');
   }
   await settings.locator('#secret').fill('sk-ant-api03-EXAMPLE');
   assert.equal(await settings.locator('#provider').inputValue(), 'anthropic');
   assert(await settings.locator('#apply').isEnabled());
+  assert.equal(await settings.locator('#secret').getAttribute('aria-invalid'), 'false');
   await settings.locator('#provider').selectOption('openai');
+  assert.equal(await settings.locator('#provider').getAttribute('aria-invalid'), 'true');
   assert(await settings.locator('#apply').isDisabled());
   assert.equal((await worker.evaluate(() => chrome.permissions.getAll())).origins.length, 0);
 });
@@ -871,6 +874,80 @@ test('partial bookmark export requires confirmation and leaves damaged rows inta
   const csv = await readFile(await (await download).path(), 'utf8');
   assert.equal(csv.trimEnd().split('\n').length, 2);
   assert.equal(await worker.evaluate(async () => (await self.library.bookmarkIds()).length), 2);
+});
+
+test('keyboard cancellation clears the unsaved key and restores focus', async t => {
+  const { settings } = await fixture(t, 'en-US');
+  await settings.locator('#replace').press('Enter');
+  assert(await settings.locator('#secret').evaluate(el => document.activeElement === el));
+  await settings.locator('#secret').fill('sk-proj-UNSAVED');
+  await settings.locator('#cancel').press('Enter');
+  assert.equal(await settings.locator('#secret').inputValue(), '');
+  assert(await settings.locator('#replace').evaluate(el => document.activeElement === el));
+});
+
+test('settings fit narrow screens in every interface language', async t => {
+  const { settings } = await launch(t, source, 'en-US');
+  await settings.setViewportSize({ width: 320, height: 640 });
+  await settings.addInitScript(() => {
+    chrome.i18n.getUILanguage = () => sessionStorage.ui || 'en';
+  });
+  const { choices, direction } = await import('../src/i18n/languages.ts');
+  const overflow = [];
+  for (const tag of choices) {
+    // Keep the options URL unchanged for the worker's strict sender check.
+    await settings.evaluate(tag => { sessionStorage.ui = tag; }, tag);
+    await settings.reload();
+    await settings.locator('#secret').waitFor();
+    const state = await settings.evaluate(async () => {
+      await document.fonts.ready;
+      const root = document.documentElement;
+      return { lang: root.lang, dir: root.dir, width: root.scrollWidth };
+    });
+    assert.equal(state.lang, tag);
+    assert.equal(state.dir, direction(tag));
+    if (state.width > 320) overflow.push([tag, state.width]);
+  }
+  assert.deepEqual(overflow, []);
+});
+
+test('long article uses current context after repeated DOM changes', async t => {
+  const { page, context } = await fixture(t, 'en-US');
+  const bundle = await build({ stdin: { contents: `
+    import {selectAt} from './src/core/article.ts';
+    window.lookup = selectAt;
+  `, resolveDir: process.cwd() }, bundle: true, write: false });
+  await page.addScriptTag({ content: bundle.outputFiles[0].text });
+  await page.evaluate(() => {
+    const paragraphs = '<p>The river flowed through the forest. Maya sat down to rest.</p>'.repeat(1000);
+    const target = document.querySelector('#second').closest('p');
+    target.insertAdjacentHTML('beforebegin', paragraphs);
+    target.insertAdjacentHTML('afterend', paragraphs);
+    target.scrollIntoView({ block: 'center' });
+  });
+  const cdp = await context.newCDPSession(page);
+  const heap = async () => {
+    await cdp.send('HeapProfiler.collectGarbage');
+    return (await cdp.send('Runtime.getHeapUsage')).usedSize;
+  };
+  const before = await heap();
+  const stats = await page.evaluate(() => {
+    const target = document.querySelector('#second');
+    const previous = target.closest('p').previousElementSibling;
+    const times = [];
+    for (let i = 0; i < 100; i++) {
+      previous.textContent = 'Maya rested near the river on day ' + i + '.';
+      const rect = target.getBoundingClientRect();
+      const start = performance.now();
+      const { result } = window.lookup(rect.x + rect.width / 2, rect.y + rect.height / 2, false);
+      times.push(performance.now() - start);
+      if (result.previous.at(-1) !== previous.textContent ||
+          result.start !== result.sentence.lastIndexOf('bank')) throw new Error('Stale or incorrect passage');
+    }
+    times.sort((a, b) => a - b);
+    return { medianMs: times[49], p95Ms: times[94] };
+  });
+  t.diagnostic(JSON.stringify({ ...stats, heapDeltaBytes: await heap() - before }));
 });
 
 if (screenshots) for (const locale of ['en-US', 'ja']) {

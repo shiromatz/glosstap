@@ -111,6 +111,8 @@ function renderModel() {
   const invalid = editing && !!inputKey() && (!hint || !validSecret(hint, inputKey()));
   detection.textContent = invalid ? t.invalidKey : mismatch ? t.mismatch : '';
   detection.classList.toggle('warning', mismatch || invalid);
+  secret.setAttribute('aria-invalid', String(invalid));
+  service.setAttribute('aria-invalid', String(mismatch));
   entry.disabled = !editing || saving;
   model.disabled = !known || saving;
   const custom = known && value !== defaultModels[provider];
@@ -232,7 +234,7 @@ async function change(message: object, notice: string) {
 }
 
 el('replace').onclick = () => { edit(true); secret.focus(); };
-el('cancel').onclick = () => edit(false);
+el('cancel').onclick = () => { edit(false); el('replace').focus(); };
 el('delete').onclick = () => {
   const id = current?.connection?.id;
   if (id && confirm(t.deleteConfirm)) void change({ type: 'key', id, secret: null }, t.deleted);

@@ -10,7 +10,9 @@ export type Session = {
 
 async function initialize() {
   const accessLevel = 'TRUSTED_CONTEXTS' as const;
-  await Promise.all([chrome.storage.local.setAccessLevel({ accessLevel }),
+  // Chrome 128 only supports setAccessLevel on session. Keep local limited
+  // to the language preference. Never relax access to page tokens in session.
+  await Promise.all([chrome.storage.local.setAccessLevel?.({ accessLevel }),
     chrome.storage.session.setAccessLevel({ accessLevel })]).catch(storageFailure);
   const { session } = await chrome.storage.session.get('session').catch(storageFailure);
   return (session ?? { pages: {} }) as Session;
